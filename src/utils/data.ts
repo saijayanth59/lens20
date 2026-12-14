@@ -1,0 +1,429 @@
+import type {
+  EncodingIndex,
+  FlameKey,
+  FlameResult,
+  Student,
+  StudentGpas,
+  TwinsData,
+} from "../types/student";
+
+export const IMAGE_BASE = "https://raw.githubusercontent.com/pythonista69/r20/main/images";
+
+export const SEM_KEYS: (keyof StudentGpas)[] = [
+  "p1s1",
+  "p1s2",
+  "p2s1",
+  "p2s2",
+  "e1s1",
+  "e1s2",
+  "e2s1",
+  "e2s2",
+  "e3s1",
+  "e3s2",
+  "e4s1",
+];
+
+export const SEM_LABELS: Record<keyof StudentGpas, string> = {
+  p1s1: "P1 S1",
+  p1s2: "P1 S2",
+  p2s1: "P2 S1",
+  p2s2: "P2 S2",
+  e1s1: "E1 S1",
+  e1s2: "E1 S2",
+  e2s1: "E2 S1",
+  e2s2: "E2 S2",
+  e3s1: "E3 S1",
+  e3s2: "E3 S2",
+  e4s1: "E4 S1",
+};
+
+export const FLAME_META: {
+  key: FlameKey;
+  index: number;
+  label: string;
+  short: string;
+  emoji: string;
+  color: string;
+  tagline: string;
+}[] = [
+  { key: "f", index: 0, label: "Friends", short: "F", emoji: "🤝", color: "#38bdf8", tagline: "Unbreakable campus crew" },
+  { key: "l", index: 1, label: "Lovers", short: "L", emoji: "💘", color: "#ff4d8d", tagline: "Main-character spark" },
+  { key: "a", index: 2, label: "Affection", short: "A", emoji: "✨", color: "#a855f7", tagline: "Warm soft spot & admiration" },
+  { key: "m", index: 3, label: "Marriage", short: "M", emoji: "💍", color: "#f59e0b", tagline: "Written in the yearbook stars" },
+  { key: "e", index: 4, label: "Enemies", short: "E", emoji: "⚡", color: "#ef4444", tagline: "Playful academic rivalry" },
+  { key: "s", index: 5, label: "Siblings", short: "S", emoji: "🫂", color: "#10b981", tagline: "Certified bro/sis energy" },
+];
+
+export function getPhotoUrl(id: string, serial = 0): string {
+  return `${IMAGE_BASE}/${id}/${serial}.jpg`;
+}
+
+export function getNotFoundPhotoUrl(): string {
+  return `${IMAGE_BASE}/not_found/0.jpg`;
+}
+
+let studentsPromise: Promise<Student[]> | null = null;
+let twinsPromise: Promise<TwinsData> | null = null;
+let encodingsPromise: Promise<DecodedEncodings> | null = null;
+
+export async function loadStudents(): Promise<Student[]> {
+  if (!studentsPromise) {
+    studentsPromise = fetch("/data/students.json").then((r) => {
+      if (!r.ok) throw new Error(`Failed to load students (${r.status})`);
+      return r.json() as Promise<Student[]>;
+    });
+  }
+  return studentsPromise;
+}
+
+export async function loadTwins(): Promise<TwinsData> {
+  if (!twinsPromise) {
+    twinsPromise = fetch("/data/twins.json").then((r) => {
+      if (!r.ok) throw new Error(`Failed to load twins (${r.status})`);
+      return r.json() as Promise<TwinsData>;
+    });
+  }
+  return twinsPromise;
+}
+
+export interface DecodedEncodings {
+  scale: number;
+  dim: number;
+  studentIds: string[];
+  studentIndexById: Map<string, number>;
+  studentVecs: Int8Array;
+  celebNames: string[];
+  celebVecs: Int8Array;
+}
+
+function b64ToInt8(b64: string): Int8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new Int8Array(bytes.buffer);
+}
+
+export async function loadEncodings(): Promise<DecodedEncodings> {
+  if (!encodingsPromise) {
+    encodingsPromise = fetch("/data/encodings.json")
+      .then((r) => {
+        if (!r.ok) throw new Error(`Failed to load encodings (${r.status})`);
+        return r.json() as Promise<EncodingIndex>;
+      })
+      .then((raw) => {
+        const studentIndexById = new Map<string, number>();
+        raw.studentIds.forEach((id, idx) => studentIndexById.set(id, idx));
+        return {
+          scale: raw.scale,
+          dim: raw.dim,
+          studentIds: raw.studentIds,
+          studentIndexById,
+          studentVecs: b64ToInt8(raw.studentVectorsB64),
+          celebNames: raw.celebNames,
+          celebVecs: b64ToInt8(raw.celebVectorsB64),
+        };
+      });
+  }
+  return encodingsPromise;
+}
+
+export function getFaceDistanceBetweenStudents(
+  enc: DecodedEncodings,
+  idA: string,
+  idB: string
+): number | null {
+  const ia = enc.studentIndexById.get(idA);
+  const ib = enc.studentIndexById.get(idB);
+  if (ia === undefined || ib === undefined) return null;
+  const offA = ia * enc.dim;
+  const offB = ib * enc.dim;
+  let sumSq = 0;
+  for (let k = 0; k < enc.dim; k++) {
+    const d = (enc.studentVecs[offA + k] - enc.studentVecs[offB + k]) / enc.scale;
+    sumSq += d * d;
+  }
+  return Math.sqrt(sumSq);
+}
+
+export function findTopStudentsForCeleb(
+  enc: DecodedEncodings,
+  celebIndex: number,
+  limit = 12
+): { id: string; dist: number; confidence: number }[] {
+  const offC = celebIndex * enc.dim;
+  const results: { id: string; dist: number; confidence: number }[] = [];
+  for (let i = 0; i < enc.studentIds.length; i++) {
+    const offS = i * enc.dim;
+    let sumSq = 0;
+    for (let k = 0; k < enc.dim; k++) {
+      const d = (enc.studentVecs[offS + k] - enc.celebVecs[offC + k]) / enc.scale;
+      sumSq += d * d;
+    }
+    const dist = Math.sqrt(sumSq);
+    results.push({
+      id: enc.studentIds[i],
+      dist,
+      confidence: Math.max(0, Math.round((1 - dist) * 10000) / 100),
+    });
+  }
+  results.sort((a, b) => a.dist - b.dist);
+  return results.slice(0, limit);
+}
+
+export function distToConfidence(dist: number): number {
+  return Math.max(0, Math.min(99.99, Math.round((1 - dist) * 10000) / 100));
+}
+
+export function parseDobParts(dob: string | null): { year: number; month: number; day: number } | null {
+  if (!dob) return null;
+  const parts = dob.split("-");
+  if (parts.length !== 3) return null;
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  const day = Number(parts[2]);
+  if (!year || !month || !day) return null;
+  return { year, month, day };
+}
+
+export function calculateAge(dob: string | null, ref = new Date()): number | null {
+  const p = parseDobParts(dob);
+  if (!p) return null;
+  const ty = ref.getFullYear();
+  const tm = ref.getMonth() + 1;
+  const td = ref.getDate();
+  return ty - p.year - (p.month > tm || (p.month === tm && p.day > td) ? 1 : 0);
+}
+
+export function formatDobDisplay(dob: string | null): string {
+  const p = parseDobParts(dob);
+  if (!p) return "Unknown";
+  const d = new Date(p.year, p.month - 1, p.day);
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+export function isBirthdayOn(dob: string | null, date: Date): boolean {
+  const p = parseDobParts(dob);
+  if (!p) return false;
+  return p.month === date.getMonth() + 1 && p.day === date.getDate();
+}
+
+export function daysUntilBirthday(dob: string | null, from = new Date()): number | null {
+  const p = parseDobParts(dob);
+  if (!p) return null;
+  const today = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  let next = new Date(from.getFullYear(), p.month - 1, p.day);
+  if (next < today) {
+    next = new Date(from.getFullYear() + 1, p.month - 1, p.day);
+  }
+  return Math.round((next.getTime() - today.getTime()) / 86400000);
+}
+
+export function computeFlames(name1: string, name2: string): FlameResult {
+  const c1 = new Array<number>(26).fill(0);
+  const c2 = new Array<number>(26).fill(0);
+  for (const ch of name1.toLowerCase()) {
+    const code = ch.charCodeAt(0) - 97;
+    if (code >= 0 && code < 26) c1[code]++;
+  }
+  for (const ch of name2.toLowerCase()) {
+    const code = ch.charCodeAt(0) - 97;
+    if (code >= 0 && code < 26) c2[code]++;
+  }
+  let diffSum = 0;
+  const sharedLetters: { char: string; count: number }[] = [];
+  for (let i = 0; i < 26; i++) {
+    diffSum += Math.abs(c1[i] - c2[i]);
+    const shared = Math.min(c1[i], c2[i]);
+    if (shared > 0) {
+      sharedLetters.push({ char: String.fromCharCode(65 + i), count: shared });
+    }
+  }
+  const num = diffSum - 1; // Exact match with utils.py get_flames_1v1
+  const arr = ["F", "L", "A", "M", "E", "S"];
+  const idxArr = [0, 1, 2, 3, 4, 5];
+  const steps: { letter: string; remaining: string[]; eliminated: string }[] = [];
+  let i = 0;
+  while (idxArr.length > 1) {
+    i = ((i + num) % idxArr.length + idxArr.length) % idxArr.length;
+    const eliminatedIdx = idxArr.splice(i, 1)[0];
+    const eliminated = arr[eliminatedIdx];
+    steps.push({
+      letter: eliminated,
+      eliminated,
+      remaining: idxArr.map((idx) => arr[idx]),
+    });
+  }
+  const finalIdx = idxArr[0];
+  const meta = FLAME_META[finalIdx];
+  return {
+    key: meta.key,
+    index: finalIdx,
+    label: meta.label,
+    remainingCount: diffSum,
+    sharedLetters,
+    steps,
+  };
+}
+
+export function computeFlames1vN(student: Student, allStudents: Student[]) {
+  const targetGender = student.gender === "MALE" ? "FEMALE" : "MALE";
+  const groups: Record<FlameKey, Student[]> = { f: [], l: [], a: [], m: [], e: [], s: [] };
+  for (const other of allStudents) {
+    if (other.gender !== targetGender) continue;
+    const res = computeFlames(student.name, other.name);
+    groups[res.key].push(other);
+  }
+  return groups;
+}
+
+export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function getNameStats(students: Student[]) {
+  const subCounts = new Map<string, number>();
+  const charCounts = new Map<string, number>();
+  for (let c = 65; c <= 90; c++) {
+    charCounts.set(String.fromCharCode(c), 0);
+  }
+  for (const s of students) {
+    const tokens = s.name.trim().split(/\s+/);
+    for (const sub of tokens.slice(1)) {
+      if (sub.length > 1) {
+        subCounts.set(sub, (subCounts.get(sub) ?? 0) + 1);
+      }
+    }
+    for (const ch of s.name.toUpperCase()) {
+      if (charCounts.has(ch)) {
+        charCounts.set(ch, (charCounts.get(ch) ?? 0) + 1);
+      }
+    }
+  }
+  const subnames = [...subCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, count]) => ({ name, count }));
+  const chars = [...charCounts.entries()].map(([char, count]) => ({ char, count }));
+  return { subnames, chars };
+}
+
+export interface ConnectionAnalysis {
+  sharedTraits: { label: string; value: string }[];
+  flames: FlameResult;
+  distanceKm: number | null;
+  ageGapDays: number | null;
+  cgpaDelta: number | null;
+  faceConfidence: number | null;
+  connectionScore: number;
+  mutualBridgePeers: Student[];
+}
+
+export function analyzeConnection(
+  a: Student,
+  b: Student,
+  allStudents: Student[],
+  faceDist: number | null
+): ConnectionAnalysis {
+  const sharedTraits: { label: string; value: string }[] = [];
+  let score = 15;
+
+  if (a.branch && a.branch === b.branch) {
+    sharedTraits.push({ label: "Same Engineering Branch", value: a.branch });
+    score += 18;
+  }
+  if (a.pucBranch && a.pucBranch === b.pucBranch) {
+    sharedTraits.push({ label: "Same PUC Stream", value: a.pucBranch });
+    score += 8;
+  }
+  if (a.classP1 && a.classP1 === b.classP1) {
+    sharedTraits.push({ label: "PUC-1 Sectionmates", value: a.classP1 });
+    score += 20;
+  }
+  if (a.classP2 && a.classP2 === b.classP2) {
+    sharedTraits.push({ label: "PUC-2 Classmates", value: a.classP2 });
+    score += 20;
+  }
+  if (a.district && a.district === b.district) {
+    sharedTraits.push({ label: "Same Home District", value: a.district });
+    score += 12;
+  }
+  if (a.mandal && a.mandal === b.mandal) {
+    sharedTraits.push({ label: "Same Home Mandal", value: a.mandal });
+    score += 15;
+  }
+  if (a.school && a.school === b.school) {
+    sharedTraits.push({ label: "Same School Alumni", value: a.school });
+    score += 22;
+  }
+  if (a.bloodGroupClean && a.bloodGroupClean === b.bloodGroupClean) {
+    sharedTraits.push({ label: "Same Blood Group", value: a.bloodGroupClean });
+    score += 5;
+  }
+  const pa = parseDobParts(a.dob);
+  const pb = parseDobParts(b.dob);
+  let ageGapDays: number | null = null;
+  if (pa && pb) {
+    const da = Date.UTC(pa.year, pa.month - 1, pa.day);
+    const db = Date.UTC(pb.year, pb.month - 1, pb.day);
+    ageGapDays = Math.abs(Math.round((da - db) / 86400000));
+    if (pa.month === pb.month && pa.day === pb.day) {
+      sharedTraits.push({ label: "Birthday Twins", value: `${a.dob?.slice(5)}` });
+      score += 18;
+    } else if (pa.month === pb.month) {
+      sharedTraits.push({
+        label: "Same Birth Month",
+        value: new Date(2000, pa.month - 1, 1).toLocaleString("en-US", { month: "long" }),
+      });
+      score += 5;
+    }
+  }
+
+  let distanceKm: number | null = null;
+  if (a.lat !== null && a.lng !== null && b.lat !== null && b.lng !== null) {
+    distanceKm = Math.round(haversineKm(a.lat, a.lng, b.lat, b.lng));
+    if (distanceKm < 25) score += 8;
+  }
+
+  const cgpaDelta =
+    a.cgpa !== null && b.cgpa !== null ? Math.round(Math.abs(a.cgpa - b.cgpa) * 100) / 100 : null;
+  const faceConfidence = faceDist !== null ? distToConfidence(faceDist) : null;
+  if (faceConfidence !== null && faceConfidence >= 50) score += 10;
+
+  const flames = computeFlames(a.name, b.name);
+  if (flames.key === "l" || flames.key === "m") score += 8;
+
+  // Mutual bridge peers: share at least one trait with A and one trait with B
+  const mutualBridgePeers = allStudents
+    .filter((s) => {
+      if (s.id === a.id || s.id === b.id) return false;
+      const linkA =
+        (a.classP1 && s.classP1 === a.classP1) ||
+        (a.classP2 && s.classP2 === a.classP2) ||
+        (a.mandal && s.mandal === a.mandal);
+      const linkB =
+        (b.classP1 && s.classP1 === b.classP1) ||
+        (b.classP2 && s.classP2 === b.classP2) ||
+        (b.mandal && s.mandal === b.mandal);
+      return Boolean(linkA && linkB);
+    })
+    .slice(0, 8);
+
+  return {
+    sharedTraits,
+    flames,
+    distanceKm,
+    ageGapDays,
+    cgpaDelta,
+    faceConfidence,
+    connectionScore: Math.min(100, score),
+    mutualBridgePeers,
+  };
+}
