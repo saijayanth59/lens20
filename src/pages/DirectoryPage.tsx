@@ -28,7 +28,7 @@ export function DirectoryPage({ students, onSelectStudent }: DirectoryPageProps)
   const [minCgpa, setMinCgpa] = useState(0);
   const [sortBy, setSortBy] = useState<"id" | "name" | "cgpa" | "rank" | "dob">("id");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [limit, setLimit] = useState(48);
 
   const facets = useMemo(() => {
@@ -107,9 +107,9 @@ export function DirectoryPage({ students, onSelectStudent }: DirectoryPageProps)
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-4xl sm:text-5xl">Student Directory</h1>
+          <h1 className="font-display text-4xl sm:text-5xl">Search</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Instant zero-latency search &amp; multi-facet filtering across all {students.length} records.
+            {filtered.length} of {students.length} students
           </p>
         </div>
         <div className="flex items-center gap-2">

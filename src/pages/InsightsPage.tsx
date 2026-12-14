@@ -1,7 +1,8 @@
 import { Award, Droplets, GraduationCap, MapPin, TrendingUp, UserCheck } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BarChartSvg, DonutChartSvg, LineChartSvg, type BarDatum } from "../components/Charts";
 import { StudentAvatar } from "../components/StudentAvatar";
+import { useMe } from "../hooks/useProfile";
 import type { Student } from "../types/student";
 import { calculateAge, getNameStats, parseDobParts, SEM_KEYS, SEM_LABELS } from "../utils/data";
 
@@ -14,10 +15,11 @@ const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
+  const { me } = useMe();
   const [tab, setTab] = useState<"gpa" | "place" | "names" | "dob">("gpa");
 
   // --- Academics State ---
-  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareIds, setCompareIds] = useState<string[]>(() => (me ? [me.id] : []));
   const [addStudentQuery, setAddStudentQuery] = useState("");
   const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
   const [intervalSize, setIntervalSize] = useState<1 | 0.5>(0.5);
@@ -29,6 +31,12 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
   const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
   const [selectedMandal, setSelectedMandal] = useState<string | null>(null);
   const [geoZoom, setGeoZoom] = useState(1);
+
+  useEffect(() => {
+    if (me && !compareIds.includes(me.id)) {
+      setCompareIds((prev) => [me.id, ...prev.slice(0, 3)]);
+    }
+  }, [me]);
 
   // --- Names & Blood Bank State ---
   const [activeSubname, setActiveSubname] = useState<string | null>(null);
@@ -288,9 +296,9 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-4xl sm:text-5xl">Cohort Insights &amp; Atlas</h1>
+        <h1 className="font-display text-4xl sm:text-5xl">Insights</h1>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Click any bar, map cluster, surname, blood group, or donut slice to explore the exact students behind the numbers.
+          Click any bar, district, surname, or blood group to see who&apos;s in it.
         </p>
       </div>
 
@@ -298,10 +306,10 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ["gpa", "Academics & Ranks", GraduationCap],
-            ["place", "Campus Geo Atlas", MapPin],
-            ["names", "Names & Blood Bank", Droplets],
-            ["dob", "Birthdays & Ages", UserCheck],
+            ["gpa", "GPA & Ranks", GraduationCap],
+            ["place", "Places", MapPin],
+            ["names", "Names & Blood", Droplets],
+            ["dob", "Birthdays & Age", UserCheck],
           ] as const
         ).map(([id, label, Icon]) => (
           <button

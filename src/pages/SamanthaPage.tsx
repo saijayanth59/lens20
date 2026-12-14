@@ -1,6 +1,7 @@
 import { Key, Send, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChartSvg } from "../components/Charts";
+import { useMe } from "../hooks/useProfile";
 import type { Student, TwinsData } from "../types/student";
 import { answerOfflineCopilot, askByokGemini, type CopilotChartBar } from "../utils/copilot";
 import { loadTwins } from "../utils/data";
@@ -29,12 +30,15 @@ const SUGGESTIONS = [
 ];
 
 export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
+  const { me } = useMe();
   const [twins, setTwins] = useState<TwinsData | null>(null);
-  const [messages, setMessages] = useState<ChatMsg[]>([
+  const [messages, setMessages] = useState<ChatMsg[]>(() => [
     {
       id: "welcome",
       role: "assistant",
-      text: "Hey! 😄 I'm Samantha — your zero-API-key R20 data copilot. Ask about toppers, branches, districts, blood groups, birthdays, FLAMES, or lookalikes and I'll plot live charts + clickable profiles!",
+      text: me
+        ? `Hey ${me.name.split(" ")[0]}! 😄 Got R20 questions or need a quick chart?`
+        : "Hey! 😄 I know all the R20 student stuff — got questions or need a chart?",
     },
   ]);
   const [input, setInput] = useState("");
@@ -111,18 +115,18 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
     <div className="mx-auto max-w-4xl space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-4xl sm:text-5xl">Chat with Samantha</h1>
+          <h1 className="font-display text-4xl sm:text-5xl">Samantha</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Runs 100% locally in your browser with instant charts &amp; clickable student chips (no API key needed).
+            Ask anything about the R20 batch — instant answers &amp; charts right here.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowKeyBox((v) => !v)}
-          className="folio-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono-tech text-xs hover:bg-[var(--surface-hover)]"
+          className="folio-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono-tech text-xs hover:bg-[var(--surface-hover)]"
         >
           <Key className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-          {byokKey ? "Gemini Key Active" : "Optional Gemini Key"}
+          {byokKey ? "Gemini Key Active" : "Gemini Key (optional)"}
         </button>
       </div>
 

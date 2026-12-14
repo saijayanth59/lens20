@@ -1,13 +1,11 @@
 export type FilmMode = "bw" | "color";
 
 export type RouteId =
-  | "pulse"
+  | "home"
   | "directory"
   | "birthdays"
   | "insights"
-  | "flames"
-  | "twins"
-  | "connect"
+  | "play"
   | "chat";
 
 export type FlameKey = "f" | "l" | "a" | "m" | "e" | "s";

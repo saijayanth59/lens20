@@ -4,7 +4,8 @@ import { Navbar } from "./components/Navbar";
 import { SpotlightSearch } from "./components/SpotlightSearch";
 import { StudentDossierDialog } from "./components/StudentDossierDialog";
 import { FilmModeProvider, useFilmMode } from "./hooks/useFilmMode";
-import { HomePulse } from "./pages/HomePulse";
+import { MeProvider, useMe } from "./hooks/useProfile";
+import { HomePage } from "./pages/HomePage";
 import type { RouteId, Student } from "./types/student";
 import { loadStudents } from "./utils/data";
 
@@ -17,56 +18,36 @@ const BirthdaysPage = lazy(() =>
 const InsightsPage = lazy(() =>
   import("./pages/InsightsPage").then((m) => ({ default: m.InsightsPage }))
 );
-const FlamesPage = lazy(() =>
-  import("./pages/FlamesPage").then((m) => ({ default: m.FlamesPage }))
-);
-const TwinStudioPage = lazy(() =>
-  import("./pages/TwinStudioPage").then((m) => ({ default: m.TwinStudioPage }))
-);
-const ConnectPage = lazy(() =>
-  import("./pages/ConnectPage").then((m) => ({ default: m.ConnectPage }))
+const PlayPage = lazy(() =>
+  import("./pages/PlayPage").then((m) => ({ default: m.PlayPage }))
 );
 const SamanthaPage = lazy(() =>
   import("./pages/SamanthaPage").then((m) => ({ default: m.SamanthaPage }))
 );
 
 const ROUTE_TITLES: Record<RouteId, string> = {
-  pulse: "Pulse | R20 Archive",
-  directory: "Search Directory | R20 Archive",
-  birthdays: "Birthdays | R20 Archive",
-  insights: "Insights & Atlas | R20 Archive",
-  flames: "FLAMES Universe | R20 Archive",
-  twins: "Twin Studio | R20 Archive",
-  connect: "Six Degrees & Connect | R20 Archive",
-  chat: "Samantha Copilot | R20 Archive",
+  home: "bros · R20",
+  directory: "Search · bros",
+  birthdays: "Birthdays · bros",
+  insights: "Insights · bros",
+  play: "Play · bros",
+  chat: "Samantha · bros",
 };
 
-function ArchiveShell() {
+function ArchiveShell({ students, loading, error }: { students: Student[]; loading: boolean; error: string | null }) {
   const { toggleMode } = useFilmMode();
-  const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [route, setRoute] = useState<RouteId>("pulse");
-  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const { me, setMeId } = useMe();
+
+  const [route, setRoute] = useState<RouteId>("home");
+  const [spotlightMode, setSpotlightMode] = useState<"inspect" | "pick-me" | null>(null);
   const [dossierStudent, setDossierStudent] = useState<Student | null>(null);
 
+  const [playTab, setPlayTab] = useState<"flames" | "twins" | "compare">("flames");
   const [focusedStudent, setFocusedStudent] = useState<Student | null>(null);
   const [pairA, setPairA] = useState<Student | null>(null);
   const [pairB, setPairB] = useState<Student | null>(null);
 
   const mainRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    loadStudents()
-      .then((list) => {
-        setStudents(list);
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Failed to load R20 dataset");
-        setLoading(false);
-      });
-  }, []);
 
   useEffect(() => {
     document.title = ROUTE_TITLES[route];
@@ -84,10 +65,10 @@ function ArchiveShell() {
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSpotlightOpen(true);
+        setSpotlightMode("inspect");
       } else if (!typing && e.key === "/") {
         e.preventDefault();
-        setSpotlightOpen(true);
+        setSpotlightMode("inspect");
       } else if (!typing && e.key.toLowerCase() === "t") {
         e.preventDefault();
         toggleMode();
@@ -103,25 +84,32 @@ function ArchiveShell() {
     requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   }, []);
 
-  const handleJumpAction = useCallback(
-    (targetRoute: RouteId, student: Student) => {
-      if (targetRoute === "connect") {
-        setPairA(student);
-        const peer = students.find((s) => s.id !== student.id && s.branch === student.branch) ?? students[0];
-        setPairB(peer ?? null);
+  const handleJumpToPlay = useCallback(
+    (tab: "flames" | "twins" | "compare", student: Student) => {
+      setPlayTab(tab);
+      if (tab === "compare") {
+        if (me && me.id !== student.id) {
+          setPairA(me);
+          setPairB(student);
+        } else {
+          setPairA(student);
+          const peer = students.find((s) => s.id !== student.id && s.branch === student.branch) ?? students[0];
+          setPairB(peer ?? null);
+        }
       } else {
         setFocusedStudent(student);
       }
-      navigate(targetRoute);
+      navigate("play");
     },
-    [navigate, students]
+    [me, navigate, students]
   );
 
   const handleComparePair = useCallback(
     (a: Student, b: Student) => {
       setPairA(a);
       setPairB(b);
-      navigate("connect");
+      setPlayTab("compare");
+      navigate("play");
     },
     [navigate]
   );
@@ -136,48 +124,47 @@ function ArchiveShell() {
       <Navbar
         activeRoute={route}
         onNavigate={navigate}
-        onOpenSpotlight={() => setSpotlightOpen(true)}
+        onOpenSpotlight={() => setSpotlightMode("inspect")}
+        onOpenPickMe={() => setSpotlightMode("pick-me")}
       />
 
       <main
         id="main-content"
         ref={mainRef}
         tabIndex={-1}
-        className="mx-auto max-w-7xl px-4 py-6 outline-none sm:px-6 sm:py-8"
+        className="mx-auto max-w-6xl px-4 py-6 outline-none sm:px-6 sm:py-8"
       >
         {loading ? (
-          <div className="folio-card flex min-h-[50dvh] flex-col items-center justify-center rounded-3xl p-8 text-center">
-            <div className="font-display text-3xl">Developing R20 Film Archive...</div>
-            <p className="mt-2 font-mono-tech text-xs text-[var(--ink-muted)]">
-              Loading 1,082 student dossiers &amp; 303 celebrity embeddings
-            </p>
+          <div className="folio-card flex min-h-[45dvh] items-center justify-center rounded-3xl p-8 text-sm text-[var(--ink-muted)]">
+            Loading R20...
           </div>
         ) : error ? (
           <div className="folio-card rounded-3xl p-8 text-center">
-            <h1 className="font-display text-3xl">Archive Load Error</h1>
+            <h1 className="font-display text-3xl">Could not load data</h1>
             <p className="mt-2 text-sm text-[var(--ink-muted)]">{error}</p>
           </div>
         ) : (
           <AnimatePresence mode="wait">
             <motion.div
               key={route}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
             >
-              {route === "pulse" ? (
-                <HomePulse
+              {route === "home" ? (
+                <HomePage
                   students={students}
                   onSelectStudent={setDossierStudent}
                   onNavigate={navigate}
-                  onOpenSpotlight={() => setSpotlightOpen(true)}
+                  onOpenPickMe={() => setSpotlightMode("pick-me")}
+                  onJumpToPlay={handleJumpToPlay}
                 />
               ) : (
                 <Suspense
                   fallback={
-                    <div className="folio-card flex min-h-[36dvh] items-center justify-center rounded-3xl p-8 font-mono-tech text-xs text-[var(--ink-muted)]">
-                      Loading reel section...
+                    <div className="folio-card flex min-h-[30dvh] items-center justify-center rounded-3xl p-8 font-mono-tech text-xs text-[var(--ink-muted)]">
+                      Loading...
                     </div>
                   }
                 >
@@ -187,25 +174,15 @@ function ArchiveShell() {
                     <BirthdaysPage students={students} onSelectStudent={setDossierStudent} />
                   ) : route === "insights" ? (
                     <InsightsPage students={students} onSelectStudent={setDossierStudent} />
-                  ) : route === "flames" ? (
-                    <FlamesPage
+                  ) : route === "play" ? (
+                    <PlayPage
                       students={students}
-                      initialStudent={focusedStudent}
+                      initialTab={playTab}
+                      focusedStudent={focusedStudent}
+                      pairA={pairA}
+                      pairB={pairB}
                       onSelectStudent={setDossierStudent}
                       onComparePair={handleComparePair}
-                    />
-                  ) : route === "twins" ? (
-                    <TwinStudioPage
-                      students={students}
-                      initialStudent={focusedStudent}
-                      onSelectStudent={setDossierStudent}
-                    />
-                  ) : route === "connect" ? (
-                    <ConnectPage
-                      students={students}
-                      initialStudentA={pairA}
-                      initialStudentB={pairB}
-                      onSelectStudent={setDossierStudent}
                     />
                   ) : (
                     <SamanthaPage students={students} onSelectStudent={setDossierStudent} />
@@ -217,16 +194,23 @@ function ArchiveShell() {
         )}
       </main>
 
-      <footer className="mt-12 border-t border-[var(--border)] py-6 text-center font-mono-tech text-xs text-[var(--ink-muted)]">
-        R20 Archive · Press <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5">⌘K</kbd> to search · Press{" "}
-        <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5">T</kbd> to flip B&amp;W / Color film
+      <footer className="mt-10 border-t border-[var(--border)] py-5 text-center font-mono-tech text-[11px] text-[var(--ink-muted)]">
+        bros · r20 · <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5">⌘K</kbd> search ·{" "}
+        <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5">T</kbd> b&amp;w / color
       </footer>
 
       <SpotlightSearch
-        open={spotlightOpen}
-        onClose={() => setSpotlightOpen(false)}
+        open={spotlightMode !== null}
+        mode={spotlightMode ?? "inspect"}
+        onClose={() => setSpotlightMode(null)}
         students={students}
-        onSelectStudent={setDossierStudent}
+        onSelectStudent={(s) => {
+          if (spotlightMode === "pick-me") {
+            setMeId(s.id);
+          } else {
+            setDossierStudent(s);
+          }
+        }}
       />
 
       <StudentDossierDialog
@@ -234,16 +218,34 @@ function ArchiveShell() {
         allStudents={students}
         onClose={() => setDossierStudent(null)}
         onSelectStudent={setDossierStudent}
-        onJumpAction={handleJumpAction}
+        onJumpToPlay={handleJumpToPlay}
       />
     </MotionConfig>
   );
 }
 
 export function App() {
+  const [students, setStudents] = useState<Student[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadStudents()
+      .then((list) => {
+        setStudents(list);
+        setLoading(false);
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to load data");
+        setLoading(false);
+      });
+  }, []);
+
   return (
     <FilmModeProvider>
-      <ArchiveShell />
+      <MeProvider students={students}>
+        <ArchiveShell students={students} loading={loading} error={error} />
+      </MeProvider>
     </FilmModeProvider>
   );
 }

@@ -2,6 +2,7 @@ import { Flame, MapPin, Network, Shuffle, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { LineChartSvg } from "../components/Charts";
 import { StudentAvatar } from "../components/StudentAvatar";
+import { useMe } from "../hooks/useProfile";
 import type { Student } from "../types/student";
 import {
   analyzeConnection,
@@ -25,8 +26,9 @@ export function ConnectPage({
   initialStudentB,
   onSelectStudent,
 }: ConnectPageProps) {
+  const { me } = useMe();
   const [tab, setTab] = useState<"pair" | "clusters">("pair");
-  const [idA, setIdA] = useState(initialStudentA?.id ?? students[0]?.id ?? "");
+  const [idA, setIdA] = useState(initialStudentA?.id ?? me?.id ?? students[0]?.id ?? "");
   const [idB, setIdB] = useState(initialStudentB?.id ?? students[1]?.id ?? "");
   const [qA, setQA] = useState("");
   const [qB, setQB] = useState("");
@@ -42,8 +44,9 @@ export function ConnectPage({
 
   useEffect(() => {
     if (initialStudentA) setIdA(initialStudentA.id);
+    else if (me) setIdA(me.id);
     if (initialStudentB) setIdB(initialStudentB.id);
-  }, [initialStudentA, initialStudentB]);
+  }, [initialStudentA, initialStudentB, me]);
 
   const studentA = useMemo(() => students.find((s) => s.id === idA) ?? students[0], [students, idA]);
   const studentB = useMemo(() => students.find((s) => s.id === idB) ?? students[1], [students, idB]);
@@ -101,38 +104,30 @@ export function ConnectPage({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl sm:text-5xl">Six Degrees &amp; Connections</h1>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Discover every link tying two classmates together — classrooms, hometown km, birthday delta, FLAMES, GPA curve &amp; face similarity.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setTab("pair")}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-              tab === "pair"
-                ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                : "folio-pill hover:bg-[var(--surface-hover)]"
-            }`}
-          >
-            Compare Any Two Bros
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("clusters")}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-              tab === "clusters"
-                ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                : "folio-pill hover:bg-[var(--surface-hover)]"
-            }`}
-          >
-            Section &amp; School Clusters
-          </button>
-        </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("pair")}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+            tab === "pair"
+              ? "bg-[var(--ink)] text-[var(--bg)]"
+              : "folio-pill hover:bg-[var(--surface-hover)]"
+          }`}
+        >
+          Two People
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("clusters")}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+            tab === "clusters"
+              ? "bg-[var(--ink)] text-[var(--bg)]"
+              : "folio-pill hover:bg-[var(--surface-hover)]"
+          }`}
+        >
+          Sections &amp; Schools
+        </button>
       </div>
 
       {tab === "pair" ? (

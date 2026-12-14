@@ -2,6 +2,7 @@ import { Camera, Download, ExternalLink, Search, Sparkles, Users } from "lucide-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StudentAvatar } from "../components/StudentAvatar";
 import { useFilmMode } from "../hooks/useFilmMode";
+import { useMe } from "../hooks/useProfile";
 import type { Student, TwinsData } from "../types/student";
 import {
   distToConfidence,
@@ -23,11 +24,12 @@ export function TwinStudioPage({
   onSelectStudent,
 }: TwinStudioPageProps) {
   const { mode } = useFilmMode();
+  const { me } = useMe();
   const [tab, setTab] = useState<"student" | "celeb" | "booth">("student");
   const [twins, setTwins] = useState<TwinsData | null>(null);
   const [encIndex, setEncIndex] = useState<DecodedEncodings | null>(null);
 
-  const [selectedId, setSelectedId] = useState<string>(initialStudent?.id ?? students[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState<string>(initialStudent?.id ?? me?.id ?? students[0]?.id ?? "");
   const [studentFilter, setStudentFilter] = useState("");
   const [celebQuery, setCelebQuery] = useState("");
   const [selectedCelebIdx, setSelectedCelebIdx] = useState<number>(0);
@@ -51,8 +53,10 @@ export function TwinStudioPage({
     if (initialStudent) {
       setSelectedId(initialStudent.id);
       setTab("student");
+    } else if (me) {
+      setSelectedId(me.id);
     }
-  }, [initialStudent]);
+  }, [initialStudent, me]);
 
   useEffect(() => {
     return () => {
@@ -147,37 +151,29 @@ export function TwinStudioPage({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl sm:text-5xl">Twin &amp; Polaroid Studio</h1>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Powered by precomputed 128-d face embeddings across 1,036 students &amp; 303 celebrities, plus an instant film booth.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["student", "Student → Twins", Sparkles],
-              ["celeb", "Celebrity → R20", Users],
-              ["booth", "Polaroid Booth", Camera],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                tab === id
-                  ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                  : "folio-pill hover:bg-[var(--surface-hover)]"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ["student", "By Student", Sparkles],
+            ["celeb", "By Celebrity", Users],
+            ["booth", "Polaroid Snap", Camera],
+          ] as const
+        ).map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+              tab === id
+                ? "bg-[var(--ink)] text-[var(--bg)]"
+                : "folio-pill hover:bg-[var(--surface-hover)]"
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
       </div>
 
       {tab === "student" ? (

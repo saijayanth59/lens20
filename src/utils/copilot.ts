@@ -294,7 +294,7 @@ export function answerOfflineCopilot(
 
   return {
     text:
-      "I'm **Samantha (Offline Telemetry Mode)**! Try asking me things like:\n" +
+      "Hey, I'm **Samantha**! Ask me anything about R20 — like:\n" +
       "• *\"Top 10 CSE students\"* or *\"Average CGPA by branch\"*\n" +
       "• *\"How many students from Guntur?\"* or *\"Who has O- blood group?\"*\n" +
       "• *\"Birthdays in May\"* or *\"Tell me about R200001\"*\n" +

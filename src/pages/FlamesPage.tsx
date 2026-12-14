@@ -4,6 +4,7 @@ import { Flame, Network, Shuffle, Trophy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BarChartSvg } from "../components/Charts";
 import { StudentAvatar } from "../components/StudentAvatar";
+import { useMe } from "../hooks/useProfile";
 import type { FlameKey, Student } from "../types/student";
 import { computeFlames, computeFlames1vN, FLAME_META } from "../utils/data";
 
@@ -20,10 +21,11 @@ export function FlamesPage({
   onSelectStudent,
   onComparePair,
 }: FlamesPageProps) {
+  const { me } = useMe();
   const [tab, setTab] = useState<"1v1" | "1vn" | "records">("1v1");
-  const [bro1Id, setBro1Id] = useState<string>(initialStudent?.id ?? students[0]?.id ?? "");
+  const [bro1Id, setBro1Id] = useState<string>(initialStudent?.id ?? me?.id ?? students[0]?.id ?? "");
   const [bro2Id, setBro2Id] = useState<string>("");
-  const [nBroId, setNBroId] = useState<string>(initialStudent?.id ?? students[0]?.id ?? "");
+  const [nBroId, setNBroId] = useState<string>(initialStudent?.id ?? me?.id ?? students[0]?.id ?? "");
   const [selectedFlameBar, setSelectedFlameBar] = useState<string | null>(null);
   const [query1, setQuery1] = useState("");
   const [query2, setQuery2] = useState("");
@@ -33,8 +35,11 @@ export function FlamesPage({
       setBro1Id(initialStudent.id);
       setNBroId(initialStudent.id);
       setTab("1vn");
+    } else if (me) {
+      setBro1Id(me.id);
+      setNBroId(me.id);
     }
-  }, [initialStudent]);
+  }, [initialStudent, me]);
 
   const bro1 = useMemo(() => students.find((s) => s.id === bro1Id) ?? students[0], [students, bro1Id]);
   const oppPool = useMemo(() => {
@@ -112,36 +117,28 @@ export function FlamesPage({
   const resultMeta = result1v1 ? FLAME_META[result1v1.index] : null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl sm:text-5xl">FLAMES Universe</h1>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Interactive 1v1 elimination visualizer, 1vN opposite-gender constellation, and complete 6-category records.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["1v1", "1 vs 1 Arena"],
-              ["1vn", "1 vs N Constellation"],
-              ["records", "Record Holders"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                tab === id
-                  ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                  : "folio-pill hover:bg-[var(--surface-hover)]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ["1v1", "1 vs 1"],
+            ["1vn", "1 vs N"],
+            ["records", "Record Holders"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+              tab === id
+                ? "bg-[var(--ink)] text-[var(--bg)]"
+                : "folio-pill hover:bg-[var(--surface-hover)]"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {tab === "1v1" ? (
