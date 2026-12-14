@@ -1,46 +1,54 @@
 from collections import Counter, defaultdict
 from string import ascii_lowercase, ascii_uppercase
+from io import BytesIO
 import datetime
 import requests
 import streamlit as st
 import pandas as pd
-import joblib
+import pickle
 import face_recognition
 
 pd.options.mode.copy_on_write = True
-IMAGE_URL = "https://raw.githubusercontent.com/pythonista69/r20/main/images/"
+IMAGE_URL = "https://raw.githubusercontent.com/pythonista69/r20/main/images"
 DEFAULT_LAYOUT = dict(
     dragmode=False,
     hovermode=False,
     showlegend=False
 )
-today = datetime.date.today()
 
 
 def calculate_age(dob):
+    today = datetime.date.today()
     return (today.year - dob.year - ((dob.month, dob.day) > (today.month, today.day)))
 
 
 # to retrieve data
 @st.cache_data
-def get_data():
-    data = joblib.load("data")
+def get_data() -> pd.DataFrame:
+    with open("data.pkl", "rb") as f:
+        data = pickle.load(f)
     data['AGE'] = data["DOB"].apply(calculate_age)
-    data["IMG"] = data["ID"].apply(lambda x: f"{IMAGE_URL}{x}.jpg")
+    data["IMG"] = data["ID"].apply(lambda x: f"{IMAGE_URL}/{x}/0.jpg")
     return data
 
 
 @st.cache_data
 def get_famous_bros():
-    return joblib.load("famousbros")
+    with open("famousbros.pkl", "rb") as f:
+        data = pickle.load(f)
+    return data
 
 
 # GET image
 @st.cache_data
-def get_image(ID):
-    res = requests.get(f"{IMAGE_URL}{ID}.jpg")
-    return res.content if res.ok else IMAGE_URL + "not_found.jpg"
-
+def get_image(ID, serial=0):
+    res = requests.get(f"{IMAGE_URL}/{ID}/{serial}.jpg")
+    if not res.ok:
+        res = requests.get(f"{IMAGE_URL}/{ID}/0.jpg")
+        serial = 0
+    if not res.ok:
+        res = requests.get(f"{IMAGE_URL}/not_found/0.jpg")
+    return res.content, serial
 
 # GET birthday's info
 def get_birthdays(data, date):
@@ -160,5 +168,15 @@ def get_bro_from_image(img, data: pd.DataFrame):
     if enc:
         data['DISTANCE'] = data["ENCODINGS"].apply(lambda e: face_recognition.face_distance([e], enc[0])[0])
         mindex = data["DISTANCE"].idxmin()
-        return data.loc[mindex].to_dict()  # a dataframe containing the predicted bro in a single row
+        return data.loc[mindex].to_dict()  # a dictionary containing the predicted bro
     # returns None if no face is detected
+
+
+def get_bro_from_image_url(img_url, data: pd.DataFrame):
+    """Predicts a bro from a image URL using face_recognition
+    @param img_url: image URL
+    @param data: dataframe containing 'enc' column of face_encodings
+    """
+    res = requests.get(img_url)
+    if res.ok:
+        return get_bro_from_image(BytesIO(res.content), data)

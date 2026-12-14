@@ -1,0 +1,514 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --vt-x: 50vw;
+  --vt-y: 36px;
+  --vt-r: 120vmax;
+
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Default: Nostalgic Silver-Gelatin B&W */
+  --bg: #f2ede2;
+  --bg-elevated: #faf7f0;
+  --surface: #fcfaf4;
+  --surface-2: #e7e0d2;
+  --surface-hover: #dfd6c4;
+  --ink: #121210;
+  --ink-muted: #525049;
+  --ink-faint: #757166;
+  --border: rgba(18, 18, 16, 0.16);
+  --border-strong: rgba(18, 18, 16, 0.34);
+
+  --accent: #121210;
+  --accent-contrast: #f7f4ec;
+  --accent-soft: rgba(18, 18, 16, 0.08);
+  --accent-2: #3b3934;
+  --accent-3: #635f57;
+  --focus-ring: #121210;
+
+  --chart-1: #161614;
+  --chart-2: #46443e;
+  --chart-3: #6e6a61;
+  --chart-4: #969185;
+  --chart-5: #bab4a6;
+  --chart-6: #2c2b27;
+
+  --photo-filter: grayscale(100%) contrast(1.1) brightness(0.98) sepia(8%);
+  --photo-filter-hover: grayscale(35%) contrast(1.04) brightness(1.01);
+  --grain-opacity: 0.045;
+  --shadow-card: 0 2px 0 rgba(18, 18, 16, 0.12), 0 10px 26px rgba(18, 18, 16, 0.06);
+  --shadow-float: 0 24px 64px rgba(18, 18, 16, 0.22);
+
+  --scrollbar-track: #e6dfd0;
+  --scrollbar-thumb: #6f6b61;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+:root[data-theme="color"] {
+  color-scheme: dark;
+  --bg: #0c0d12;
+  --bg-elevated: #14161f;
+  --surface: #181b26;
+  --surface-2: #212534;
+  --surface-hover: #292e40;
+  --ink: #f3f4f8;
+  --ink-muted: #a6adc4;
+  --ink-faint: #78809b;
+  --border: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.24);
+
+  --accent: #f45b84;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(244, 91, 132, 0.14);
+  --accent-2: #7c6bf2;
+  --accent-3: #22b8cf;
+  --focus-ring: #f45b84;
+
+  --chart-1: #f45b84;
+  --chart-2: #7c6bf2;
+  --chart-3: #22b8cf;
+  --chart-4: #f59f00;
+  --chart-5: #20c997;
+  --chart-6: #e64980;
+
+  --photo-filter: saturate(1.06) contrast(1.02);
+  --photo-filter-hover: saturate(1.14) contrast(1.04);
+  --grain-opacity: 0.015;
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 24px 64px rgba(0, 0, 0, 0.65);
+
+  --scrollbar-track: #12141c;
+  --scrollbar-thumb: #464c66;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  scrollbar-gutter: stable;
+  scroll-padding-top: 84px;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background-color: var(--bg);
+  color: var(--ink);
+  overflow-x: clip;
+  position: relative;
+}
+
+/* Subtle warm ambient tone in color mode (restrained, non-neon) */
+:root[data-theme="color"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(65vw 45vh at 10% 0%, rgba(124, 107, 242, 0.09), transparent 65%),
+    radial-gradient(50vw 40vh at 90% 10%, rgba(244, 91, 132, 0.08), transparent 65%);
+}
+
+/* Subtle tactile analog film grain overlay */
+.film-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Radial Film-Bloom View Transition for B&W <-> Color Switch */
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+}
+
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-transitioning::view-transition-new(root) {
+  animation: film-bloom 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes film-bloom {
+  from {
+    clip-path: circle(0px at var(--vt-x) var(--vt-y));
+  }
+  to {
+    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Typography utilities */
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+/* Film sprocket border decoration */
+.film-sprockets {
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 12px,
+    var(--border-strong) 12px 22px,
+    transparent 22px 34px
+  );
+  block-size: 6px;
+}
+
+/* Photo silver-gelatin <-> technicolor transitions */
+.student-photo {
+  filter: var(--photo-filter);
+  transition: filter 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .student-photo,
+.student-photo:hover {
+  filter: var(--photo-filter-hover);
+}
+
+/* Cards & Panels */
+.folio-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.folio-pill {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+
+/* Focus indicators (WCAG >= 3:1) */
+:where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Skip link */
+.skip-link {
+  position: absolute;
+  inset-inline-start: -9999px;
+  inset-block-start: 0.75rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  inset-inline-start: 1rem;
+}
+
+/* Native <dialog> top-layer entry/exit & backdrop scroll containment */
+dialog.native-modal {
+  margin: auto;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  padding: 0;
+  max-inline-size: min(960px, calc(100vw - 1.5rem));
+  max-block-size: min(90dvh, 880px);
+  inline-size: 100%;
+  border-radius: 1.25rem;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.native-modal {
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+dialog.native-modal[open]:where(:not([data-closing])) {
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+    @starting-style {
+      transform: translateY(14px) scale(0.97);
+    }
+  }
+}
+
+dialog.native-modal:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.native-modal::backdrop {
+  background-color: rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.native-modal[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(5, 6, 10, 0.68);
+  backdrop-filter: blur(6px);
+  @starting-style {
+    background-color: rgba(0, 0, 0, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.native-modal,
+  dialog.native-modal::backdrop {
+    transition-duration: 0.08s;
+  }
+}
+
+/* Marquee animation for film strip (has explicit Pause button in UI) */
+@keyframes film-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.film-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .film-marquee-track[data-playing="true"] {
+    animation: film-scroll 48s linear infinite;
+  }
+  .film-marquee-track[data-playing="true"]:hover {
+    animation-play-state: paused;
+  }
+}
+
+/* Performance for large Polaroid grids */
+.card-render-opt {
+  content-visibility: auto;
+  contain-intrinsic-size: 320px 380px;
+}
+
+/* Scroll Progress Indicator (CSS Scroll-Driven with JS fallback) */
+.scroll-progress-bar {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--scroll-progress, 0));
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes grow-scroll-progress {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .scroll-progress-bar {
+      animation: grow-scroll-progress auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+
+  /* Scroll-Driven Section & Card Entry Effects */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes scroll-card-in {
+      from {
+        opacity: 0.3;
+        transform: translateY(18px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .scroll-reveal {
+      animation: scroll-card-in auto cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 32%;
+    }
+  }
+}
+
+/* Shrinking & elevating sticky header on scroll */
+.site-header {
+  transition: padding-block 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.site-header[data-scrolled="true"] {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+
+/* Floating Back-to-Top button with @starting-style */
+.back-to-top {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 0.24s ease-out,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    display 0.24s ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@starting-style {
+  .back-to-top {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+}
+
+.back-to-top[hidden] {
+  display: none;
+  opacity: 0;
+  transform: translateY(14px) scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top {
+    transform: none;
+    transition-duration: 0.08s;
+  }
+  .back-to-top[hidden] {
+    transform: none;
+  }
+}
+
+/* Scrollable panels with subtle edge affordance shadows */
+.panel-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  container-type: scroll-state;
+}
+
+.panel-scroll::before,
+.panel-scroll::after {
+  content: "";
+  display: block;
+  position: sticky;
+  block-size: 0.75rem;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.panel-scroll::before {
+  inset-block-start: 0;
+  margin-block-end: -0.75rem;
+  background: radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.18), transparent);
+}
+
+.panel-scroll::after {
+  inset-block-end: 0;
+  margin-block-start: -0.75rem;
+  background: radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.18), transparent);
+}
+
+@container scroll-state(scrollable: top) {
+  .panel-scroll::before {
+    opacity: 1;
+  }
+}
+
+@container scroll-state(scrollable: bottom) {
+  .panel-scroll::after {
+    opacity: 1;
+  }
+}
+
+@supports not (container-type: scroll-state) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes show-edge-shadow {
+      to {
+        opacity: 1;
+      }
+    }
+    .panel-scroll::before,
+    .panel-scroll::after {
+      animation: show-edge-shadow linear both;
+      animation-timeline: scroll();
+    }
+    .panel-scroll::before {
+      animation-range: 0 2rem;
+    }
+    .panel-scroll::after {
+      animation-direction: reverse;
+      animation-range: calc(100% - 2rem) 100%;
+    }
+  }
+}
