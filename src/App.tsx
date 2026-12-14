@@ -1,9 +1,12 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { ArrowUp } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Navbar } from "./components/Navbar";
+import { PhotoSourceDialog } from "./components/PhotoSourceDialog";
 import { SpotlightSearch } from "./components/SpotlightSearch";
 import { StudentDossierDialog } from "./components/StudentDossierDialog";
 import { FilmModeProvider, useFilmMode } from "./hooks/useFilmMode";
+import { PhotoSourceProvider } from "./hooks/usePhotoSource";
 import { MeProvider, useMe } from "./hooks/useProfile";
 import { HomePage } from "./pages/HomePage";
 import type { RouteId, Student } from "./types/student";
@@ -40,7 +43,9 @@ function ArchiveShell({ students, loading, error }: { students: Student[]; loadi
 
   const [route, setRoute] = useState<RouteId>("home");
   const [spotlightMode, setSpotlightMode] = useState<"inspect" | "pick-me" | null>(null);
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [dossierStudent, setDossierStudent] = useState<Student | null>(null);
+  const [showBackTop, setShowBackTop] = useState(false);
 
   const [playTab, setPlayTab] = useState<"flames" | "twins" | "compare">("flames");
   const [focusedStudent, setFocusedStudent] = useState<Student | null>(null);
@@ -52,6 +57,13 @@ function ArchiveShell({ students, loading, error }: { students: Student[]; loadi
   useEffect(() => {
     document.title = ROUTE_TITLES[route];
   }, [route]);
+
+  useEffect(() => {
+    const onScroll = () => setShowBackTop(window.scrollY > 360);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -126,6 +138,7 @@ function ArchiveShell({ students, loading, error }: { students: Student[]; loadi
         onNavigate={navigate}
         onOpenSpotlight={() => setSpotlightMode("inspect")}
         onOpenPickMe={() => setSpotlightMode("pick-me")}
+        onOpenPhotos={() => setPhotosOpen(true)}
       />
 
       <main
@@ -147,10 +160,10 @@ function ArchiveShell({ students, loading, error }: { students: Student[]; loadi
           <AnimatePresence mode="wait">
             <motion.div
               key={route}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
               {route === "home" ? (
                 <HomePage
@@ -199,6 +212,20 @@ function ArchiveShell({ students, loading, error }: { students: Student[]; loadi
         <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5">T</kbd> b&amp;w / color
       </footer>
 
+      {/* Floating Back-to-Top with @starting-style discrete reveal */}
+      <button
+        type="button"
+        hidden={!showBackTop}
+        onClick={(e) => {
+          e.currentTarget.blur();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        aria-label="Scroll back to top"
+        className="back-to-top folio-card fixed bottom-5 right-5 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full shadow-lg hover:bg-[var(--surface-hover)] active:scale-95"
+      >
+        <ArrowUp className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+      </button>
+
       <SpotlightSearch
         open={spotlightMode !== null}
         mode={spotlightMode ?? "inspect"}
@@ -213,12 +240,15 @@ function ArchiveShell({ students, loading, error }: { students: Student[]; loadi
         }}
       />
 
+      <PhotoSourceDialog open={photosOpen} onClose={() => setPhotosOpen(false)} />
+
       <StudentDossierDialog
         student={dossierStudent}
         allStudents={students}
         onClose={() => setDossierStudent(null)}
         onSelectStudent={setDossierStudent}
         onJumpToPlay={handleJumpToPlay}
+        onOpenPhotos={() => setPhotosOpen(true)}
       />
     </MotionConfig>
   );
@@ -243,9 +273,11 @@ export function App() {
 
   return (
     <FilmModeProvider>
-      <MeProvider students={students}>
-        <ArchiveShell students={students} loading={loading} error={error} />
-      </MeProvider>
+      <PhotoSourceProvider>
+        <MeProvider students={students}>
+          <ArchiveShell students={students} loading={loading} error={error} />
+        </MeProvider>
+      </PhotoSourceProvider>
     </FilmModeProvider>
   );
 }

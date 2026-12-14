@@ -173,7 +173,7 @@ export function ConnectPage({
                   onChange={(e) => item.setId(e.target.value)}
                   className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm"
                 >
-                  {item.pool.slice(0, 140).map((s) => (
+                  {item.pool.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name} ({s.id} · {s.branch})
                     </option>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFilmMode } from "../hooks/useFilmMode";
+import { usePhotoSource } from "../hooks/usePhotoSource";
 import type { Student, TwinsData } from "../types/student";
 import { computeFlames } from "../utils/data";
 
@@ -42,10 +43,12 @@ export function ConstellationGraph({
   onSelectStudent,
 }: ConstellationGraphProps) {
   const { mode } = useFilmMode();
+  const { resolvePhotoUrl } = usePhotoSource();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const dragIdxRef = useRef<number | null>(null);
   const dragMovedRef = useRef(false);
+  const imgCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
 
   const { nodesData, edgesData } = useMemo(() => {
     const peers: { s: Student; tag: string }[] = [];
@@ -193,7 +196,7 @@ export function ConstellationGraph({
             const dy = n.y - m.y;
             const d2 = dx * dx + dy * dy + 1;
             const d = Math.sqrt(d2);
-            const rep = 1300 / d2;
+            const rep = 2200 / d2;
             const fx = (dx / d) * rep;
             const fy = (dy / d) * rep;
             if (dragIdxRef.current !== i) {
@@ -268,34 +271,61 @@ export function ConstellationGraph({
       // Nodes
       for (const n of nodes) {
         const isHover = n.student.id === hoveredId;
+        const radius = n.r + (isHover ? 3 : 0);
+        const photoUrl = resolvePhotoUrl(n.student.id, 0);
+
+        if (photoUrl && !imgCacheRef.current.has(photoUrl)) {
+          imgCacheRef.current.set(photoUrl, null);
+          const im = new Image();
+          im.onload = () => {
+            imgCacheRef.current.set(photoUrl, im);
+          };
+          im.src = photoUrl;
+        }
+        const loadedImg = photoUrl ? imgCacheRef.current.get(photoUrl) : null;
+
+        ctx.save();
         ctx.beginPath();
-        ctx.arc(n.x, n.y, n.r + (isHover ? 3 : 0), 0, Math.PI * 2);
-        ctx.fillStyle = n.isCenter || isHover ? accent : surface;
-        ctx.fill();
-        ctx.lineWidth = n.isCenter ? 2 : 1.4;
-        ctx.strokeStyle = n.isCenter ? ink : accent;
-        ctx.stroke();
+        ctx.arc(n.x, n.y, radius, 0, Math.PI * 2);
+        if (loadedImg) {
+          ctx.clip();
+          if (mode === "bw") ctx.filter = "grayscale(100%) contrast(1.1)";
+          ctx.drawImage(loadedImg, n.x - radius, n.y - radius, radius * 2, radius * 2);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, radius, 0, Math.PI * 2);
+          ctx.lineWidth = n.isCenter || isHover ? 2.4 : 1.5;
+          ctx.strokeStyle = n.isCenter || isHover ? accent : ink;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = n.isCenter || isHover ? accent : surface;
+          ctx.fill();
+          ctx.lineWidth = n.isCenter ? 2 : 1.4;
+          ctx.strokeStyle = n.isCenter ? ink : accent;
+          ctx.stroke();
+          ctx.restore();
 
-        // Initials inside node
-        const parts = n.student.name.trim().split(/\s+/);
-        const init =
-          parts.length > 1
-            ? `${parts[0][0]}${parts[parts.length - 1][0]}`
-            : parts[0].slice(0, 2);
-        ctx.fillStyle = n.isCenter || isHover ? "#ffffff" : ink;
-        ctx.font = `${n.isCenter ? 600 : 500} ${n.isCenter ? 11 : 9}px ui-monospace, monospace`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(init.toUpperCase(), n.x, n.y);
+          const parts = n.student.name.trim().split(/\s+/);
+          const init =
+            parts.length > 1
+              ? `${parts[0][0]}${parts[parts.length - 1][0]}`
+              : parts[0].slice(0, 2);
+          ctx.fillStyle = n.isCenter || isHover ? "#ffffff" : ink;
+          ctx.font = `${n.isCenter ? 600 : 500} ${n.isCenter ? 11 : 9}px ui-monospace, monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(init.toUpperCase(), n.x, n.y);
+        }
 
-        // Label below node
         const shortName = n.student.name.split(" ").slice(0, 2).join(" ");
         ctx.fillStyle = isHover ? ink : muted;
         ctx.font = `${isHover || n.isCenter ? 600 : 400} 10px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
         ctx.fillText(
           shortName.length > 14 ? `${shortName.slice(0, 13)}…` : shortName,
           n.x,
-          n.y + n.r + 11
+          n.y + n.r + 12
         );
       }
 
@@ -307,7 +337,7 @@ export function ConstellationGraph({
 
     tick();
     return () => cancelAnimationFrame(rafId);
-  }, [edgesData, hoveredId, mode]);
+  }, [edgesData, hoveredId, mode, resolvePhotoUrl]);
 
   const getLocalCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = canvasRef.current!.getBoundingClientRect();

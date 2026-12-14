@@ -184,7 +184,7 @@ export function FlamesPage({
                 onChange={(e) => setBro1Id(e.target.value)}
                 className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm"
               >
-                {filteredPool1.slice(0, 120).map((s) => (
+                {filteredPool1.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.id} · {s.branch})
                   </option>
@@ -236,7 +236,7 @@ export function FlamesPage({
                 onChange={(e) => setBro2Id(e.target.value)}
                 className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm"
               >
-                {filteredPool2.slice(0, 120).map((s) => (
+                {filteredPool2.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.id} · {s.branch})
                   </option>

@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { Award, Droplets, GraduationCap, MapPin, TrendingUp, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BarChartSvg, DonutChartSvg, LineChartSvg, type BarDatum } from "../components/Charts";
@@ -307,23 +308,39 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
             ["names", "Names & Blood", Droplets],
             ["dob", "Birthdays & Age", UserCheck],
           ] as const
-        ).map(([id, label, Icon]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
-              tab === id
-                ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                : "folio-pill hover:bg-[var(--surface-hover)]"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            {label}
-          </button>
-        ))}
+        ).map(([id, label, Icon]) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`relative isolate inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                active ? "text-[var(--accent-contrast)]" : "folio-pill hover:bg-[var(--surface-hover)]"
+              }`}
+            >
+              {active ? (
+                <motion.span
+                  layoutId="insights-tab-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 -z-10 rounded-full bg-[var(--accent)]"
+                />
+              ) : null}
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              {label}
+            </button>
+          );
+        })}
       </div>
 
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={tab}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+        >
       {tab === "gpa" ? (
         <div className="space-y-6">
           {/* Multi-student SGPA Comparator */}
@@ -408,7 +425,7 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
           </section>
 
           {/* CGPA Distribution Histogram */}
-          <section className="folio-card rounded-3xl p-5">
+          <section className="folio-card scroll-reveal rounded-3xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl">CGPA Distribution</h2>
@@ -483,7 +500,7 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
           </section>
 
           {/* Top Rankers & Most Improved */}
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="scroll-reveal grid gap-6 lg:grid-cols-2">
             <section className="folio-card rounded-3xl p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="inline-flex items-center gap-2 font-display text-2xl">
@@ -845,7 +862,7 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
             </button>
           </div>
 
-          <section className="folio-card rounded-3xl p-5">
+          <section className="folio-card scroll-reveal rounded-3xl p-5">
             <h2 className="font-display text-2xl">Top 20 Subnames (Click a bar to inspect matches)</h2>
             <div className="mt-3">
               <BarChartSvg
@@ -988,7 +1005,7 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
             ) : null}
           </section>
 
-          <section className="folio-card rounded-3xl p-5">
+          <section className="folio-card scroll-reveal rounded-3xl p-5">
             <h2 className="mb-4 font-display text-2xl">Age Distribution</h2>
             <DonutChartSvg
               data={ageDistribution.map((x) => ({ label: x.label, value: x.value }))}
@@ -1015,6 +1032,8 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
           </section>
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import confetti from "canvas-confetti";
+import { motion } from "framer-motion";
 import { Cake, Calendar, Clock, MessageCircle, Sparkles, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { StudentAvatar } from "../components/StudentAvatar";
@@ -178,20 +179,28 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
             ["upcoming", "Next 30 Days"],
             ["twins", "Birthday Twins"],
           ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setDayTab(id)}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-              dayTab === id
-                ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                : "folio-pill hover:bg-[var(--surface-hover)]"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+        ).map(([id, label]) => {
+          const active = dayTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setDayTab(id)}
+              className={`relative isolate rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                active ? "text-[var(--accent-contrast)]" : "folio-pill hover:bg-[var(--surface-hover)]"
+              }`}
+            >
+              {active ? (
+                <motion.span
+                  layoutId="bday-tab-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 -z-10 rounded-full bg-[var(--accent)]"
+                />
+              ) : null}
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       {dayTab === "today" ? (
@@ -325,7 +334,7 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
       )}
 
       {/* Over-Engineered 366-Day Orbital Polar Dial + 12x31 Density Heatmap */}
-      <section className="grid gap-6 lg:grid-cols-[0.95fr_1.25fr]">
+      <section className="scroll-reveal grid gap-6 lg:grid-cols-[0.95fr_1.25fr]">
         {/* Orbital 366-Day Ring */}
         <div className="folio-card flex flex-col items-center justify-between rounded-3xl p-5">
           <div className="flex w-full items-center justify-between">

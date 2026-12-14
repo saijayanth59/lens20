@@ -202,7 +202,7 @@ export function TwinStudioPage({
                   onChange={(e) => setSelectedId(e.target.value)}
                   className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm"
                 >
-                  {filteredStudents.slice(0, 150).map((s) => (
+                  {filteredStudents.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name} ({s.id})
                     </option>

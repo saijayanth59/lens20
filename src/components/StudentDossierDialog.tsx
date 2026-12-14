@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePhotoSource } from "../hooks/usePhotoSource";
 import { useMe } from "../hooks/useProfile";
 import type { Student, TwinsData } from "../types/student";
 import {
@@ -36,6 +37,7 @@ interface StudentDossierDialogProps {
   onClose: () => void;
   onSelectStudent: (student: Student) => void;
   onJumpToPlay: (tab: "flames" | "twins" | "compare", student: Student) => void;
+  onOpenPhotos: () => void;
 }
 
 export function StudentDossierDialog({
@@ -44,9 +46,11 @@ export function StudentDossierDialog({
   onClose,
   onSelectStudent,
   onJumpToPlay,
+  onOpenPhotos,
 }: StudentDossierDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { meId, setMeId } = useMe();
+  const { localCount, remoteStatus } = usePhotoSource();
   const [serial, setSerial] = useState(0);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [twinsData, setTwinsData] = useState<TwinsData | null>(null);
@@ -230,6 +234,18 @@ export function StudentDossierDialog({
                     {formatDobDisplay(student.dob)} {age !== null ? `(${age})` : ""}
                   </span>
                 </div>
+                {localCount === 0 && remoteStatus !== "online" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleClose();
+                      onOpenPhotos();
+                    }}
+                    className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] py-1 font-mono-tech text-[10px] text-[var(--ink-muted)] hover:bg-[var(--surface-hover)]"
+                  >
+                    Remote photos 404 · Load local folder →
+                  </button>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-2 gap-2">

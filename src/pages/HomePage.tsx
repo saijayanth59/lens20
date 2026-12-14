@@ -343,7 +343,7 @@ export function HomePage({
       </div>
 
       {/* Birthdays + Quick Shortcuts */}
-      <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+      <div className="scroll-reveal grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="folio-card rounded-3xl p-5">
           <div className="flex items-center justify-between">
             <h2 className="inline-flex items-center gap-2 font-display text-2xl">

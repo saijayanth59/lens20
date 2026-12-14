@@ -109,7 +109,14 @@ html {
   color: var(--ink);
   font-family: var(--font-sans);
   scrollbar-gutter: stable;
+  scroll-padding-top: 84px;
   -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
@@ -346,9 +353,162 @@ dialog.native-modal[open]:where(:not([data-closing]))::backdrop {
   contain-intrinsic-size: 320px 380px;
 }
 
-/* Custom slim scrollbars inside panels */
+/* Scroll Progress Indicator (CSS Scroll-Driven with JS fallback) */
+.scroll-progress-bar {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--scroll-progress, 0));
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes grow-scroll-progress {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .scroll-progress-bar {
+      animation: grow-scroll-progress auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+
+  /* Scroll-Driven Section & Card Entry Effects */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes scroll-card-in {
+      from {
+        opacity: 0.3;
+        transform: translateY(18px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .scroll-reveal {
+      animation: scroll-card-in auto cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 32%;
+    }
+  }
+}
+
+/* Shrinking & elevating sticky header on scroll */
+.site-header {
+  transition: padding-block 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.site-header[data-scrolled="true"] {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+
+/* Floating Back-to-Top button with @starting-style */
+.back-to-top {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 0.24s ease-out,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    display 0.24s ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@starting-style {
+  .back-to-top {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+}
+
+.back-to-top[hidden] {
+  display: none;
+  opacity: 0;
+  transform: translateY(14px) scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top {
+    transform: none;
+    transition-duration: 0.08s;
+  }
+  .back-to-top[hidden] {
+    transform: none;
+  }
+}
+
+/* Scrollable panels with subtle edge affordance shadows */
 .panel-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  container-type: scroll-state;
+}
+
+.panel-scroll::before,
+.panel-scroll::after {
+  content: "";
+  display: block;
+  position: sticky;
+  block-size: 0.75rem;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.panel-scroll::before {
+  inset-block-start: 0;
+  margin-block-end: -0.75rem;
+  background: radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.18), transparent);
+}
+
+.panel-scroll::after {
+  inset-block-end: 0;
+  margin-block-start: -0.75rem;
+  background: radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.18), transparent);
+}
+
+@container scroll-state(scrollable: top) {
+  .panel-scroll::before {
+    opacity: 1;
+  }
+}
+
+@container scroll-state(scrollable: bottom) {
+  .panel-scroll::after {
+    opacity: 1;
+  }
+}
+
+@supports not (container-type: scroll-state) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes show-edge-shadow {
+      to {
+        opacity: 1;
+      }
+    }
+    .panel-scroll::before,
+    .panel-scroll::after {
+      animation: show-edge-shadow linear both;
+      animation-timeline: scroll();
+    }
+    .panel-scroll::before {
+      animation-range: 0 2rem;
+    }
+    .panel-scroll::after {
+      animation-direction: reverse;
+      animation-range: calc(100% - 2rem) 100%;
+    }
+  }
 }

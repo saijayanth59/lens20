@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { Flame, Network, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Student } from "../types/student";
@@ -46,48 +47,66 @@ export function PlayPage({
               ["twins", "Lookalikes", Sparkles],
               ["compare", "Compare Two", Network],
             ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                tab === id
-                  ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
-                  : "folio-pill hover:bg-[var(--surface-hover)]"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              {label}
-            </button>
-          ))}
+          ).map(([id, label, Icon]) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`relative isolate inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                  active ? "text-[var(--accent-contrast)]" : "folio-pill hover:bg-[var(--surface-hover)]"
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="play-tab-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 -z-10 rounded-full bg-[var(--accent)]"
+                  />
+                ) : null}
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {tab === "flames" ? (
-        <FlamesPage
-          students={students}
-          initialStudent={focusedStudent}
-          onSelectStudent={onSelectStudent}
-          onComparePair={(a, b) => {
-            onComparePair(a, b);
-            setTab("compare");
-          }}
-        />
-      ) : tab === "twins" ? (
-        <TwinStudioPage
-          students={students}
-          initialStudent={focusedStudent}
-          onSelectStudent={onSelectStudent}
-        />
-      ) : (
-        <ConnectPage
-          students={students}
-          initialStudentA={pairA}
-          initialStudentB={pairB}
-          onSelectStudent={onSelectStudent}
-        />
-      )}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={tab}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+        >
+          {tab === "flames" ? (
+            <FlamesPage
+              students={students}
+              initialStudent={focusedStudent}
+              onSelectStudent={onSelectStudent}
+              onComparePair={(a, b) => {
+                onComparePair(a, b);
+                setTab("compare");
+              }}
+            />
+          ) : tab === "twins" ? (
+            <TwinStudioPage
+              students={students}
+              initialStudent={focusedStudent}
+              onSelectStudent={onSelectStudent}
+            />
+          ) : (
+            <ConnectPage
+              students={students}
+              initialStudentA={pairA}
+              initialStudentB={pairB}
+              onSelectStudent={onSelectStudent}
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
