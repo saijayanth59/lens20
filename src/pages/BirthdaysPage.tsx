@@ -1,6 +1,5 @@
 import confetti from "canvas-confetti";
 import { motion } from "framer-motion";
-import { Cake, Calendar, Clock, MessageCircle, Sparkles, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { StudentAvatar } from "../components/StudentAvatar";
 import { TiltCard } from "../components/TiltCard";
@@ -29,7 +28,7 @@ const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps) {
   const { me } = useMe();
   const [dayTab, setDayTab] = useState<"yesterday" | "today" | "tomorrow" | "upcoming" | "twins">("today");
-  const [customWish, setCustomWish] = useState("Happy Birthday! ✨ Wishing you an epic year ahead!");
+  const [customWish, setCustomWish] = useState("Happy Birthday! Wishing you a great year ahead.");
   const [nowTick, setNowTick] = useState(() => new Date());
 
   const initialMmDd = `${String(nowTick.getMonth() + 1).padStart(2, "0")}-${String(nowTick.getDate()).padStart(2, "0")}`;
@@ -51,7 +50,6 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
     [students, targetDate]
   );
 
-  // Map every MM-DD to its students
   const byMmDd = useMemo(() => {
     const map = new Map<string, Student[]>();
     for (const s of students) {
@@ -69,7 +67,6 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
     [byMmDd]
   );
 
-  // Flatten all 366 calendar days for the Orbital Dial
   const orbitalDays = useMemo(() => {
     const out: { mmdd: string; month: number; day: number; count: number; angle: number }[] = [];
     let dayOfYear = 0;
@@ -107,7 +104,6 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
   const activeDayStudents = byMmDd.get(activeMmDd) ?? [];
   const [actM, actD] = activeMmDd.split("-").map(Number);
 
-  // Personal Live Age / Next Birthday Clock
   const clockTarget = me ?? upcomingList[0]?.s ?? null;
   const liveClock = useMemo(() => {
     if (!clockTarget?.dob) return null;
@@ -130,37 +126,38 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
         <div>
           <h1 className="font-display text-4xl sm:text-5xl">Birthdays</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            366-day orbital radar, density matrix, and live countdown
+            Every birthday across all 366 days of the calendar.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => confetti({ particleCount: 70, spread: 80, origin: { y: 0.65 } })}
-          className="folio-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold hover:bg-[var(--surface-hover)]"
+          onClick={() => {
+            try {
+              confetti({ particleCount: 70, spread: 80, origin: { y: 0.65 } });
+            } catch {
+              // ignore
+            }
+          }}
+          className="folio-pill rounded-full px-4 py-2 text-xs font-semibold hover:bg-[var(--surface-hover)]"
         >
-          <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-          Confetti
+          Throw Confetti
         </button>
       </div>
 
-      {/* Live Age & Countdown Telemetry Strip */}
       {clockTarget && liveClock ? (
         <section className="folio-card grid gap-4 rounded-3xl p-4 sm:grid-cols-[1fr_auto] sm:items-center">
-          <div className="flex items-center gap-3">
-            <Clock className="h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-            <div>
-              <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                {me ? "Your live odometer" : `Next up: ${clockTarget.name}`}
-              </div>
-              <div className="font-display text-2xl">
-                {liveClock.daysLived.toLocaleString()} days ·{" "}
-                <span className="font-mono-tech text-lg text-[var(--accent)]">
-                  {String(liveClock.hrs).padStart(2, "0")}:
-                  {String(liveClock.mins).padStart(2, "0")}:
-                  {String(liveClock.secs).padStart(2, "0")}
-                </span>
-              </div>
+          <div>
+            <div className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
+              {me ? "Days you've lived" : `Next birthday: ${clockTarget.name}`}
+            </div>
+            <div className="font-display text-2xl">
+              {liveClock.daysLived.toLocaleString()} days ·{" "}
+              <span className="font-mono-tech text-lg text-[var(--accent)]">
+                {String(liveClock.hrs).padStart(2, "0")}:
+                {String(liveClock.mins).padStart(2, "0")}:
+                {String(liveClock.secs).padStart(2, "0")}
+              </span>
             </div>
           </div>
           <div className="folio-pill rounded-2xl px-4 py-2 font-mono-tech text-xs">
@@ -169,15 +166,18 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
         </section>
       ) : null}
 
-      {/* Yesterday / Today / Tomorrow / Upcoming / Twins */}
-      <div className="flex flex-wrap gap-2">
+      <div
+        role="tablist"
+        aria-label="Birthday views"
+        className="flex flex-nowrap gap-2 overflow-x-auto pb-1"
+      >
         {(
           [
             ["yesterday", "Yesterday"],
             ["today", "Today"],
             ["tomorrow", "Tomorrow"],
             ["upcoming", "Next 30 Days"],
-            ["twins", "Birthday Twins"],
+            ["twins", "Shared Dates"],
           ] as const
         ).map(([id, label]) => {
           const active = dayTab === id;
@@ -185,9 +185,13 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
             <button
               key={id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setDayTab(id)}
-              className={`relative isolate rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                active ? "text-[var(--accent-contrast)]" : "folio-pill hover:bg-[var(--surface-hover)]"
+              className={`relative isolate shrink-0 rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                active
+                  ? "border border-[var(--ink)] text-[var(--accent-contrast)]"
+                  : "folio-pill hover:bg-[var(--surface-hover)]"
               }`}
             >
               {active ? (
@@ -231,7 +235,7 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
 
           {dayList.length === 0 ? (
             <p className="py-6 text-center text-sm text-[var(--ink-muted)]">
-              No birthdays on this date — scrub the 366-day dial below to explore any day of the year.
+              No birthdays on this date — click any day on the wheel or year grid below.
             </p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -257,10 +261,9 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
                           href={`https://wa.me/91${s.phone}?text=${encodeURIComponent(customWish)}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)]"
+                          className="mt-2 inline-flex rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)]"
                         >
-                          <MessageCircle className="h-3 w-3" aria-hidden="true" />
-                          Wish Them!
+                          Send Wish
                         </a>
                       ) : null}
                     </div>
@@ -297,10 +300,7 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
         </section>
       ) : (
         <section className="folio-card rounded-3xl p-5">
-          <h2 className="mb-4 inline-flex items-center gap-2 font-display text-2xl">
-            <Users className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
-            Most Shared Dates
-          </h2>
+          <h2 className="mb-4 font-display text-2xl">Most Shared Birthdays</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {birthdayTwins.map(([mmdd, list]) => {
               const [m, d] = mmdd.split("-").map(Number);
@@ -311,7 +311,7 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
                       {MONTH_NAMES[m - 1]} {d}
                     </span>
                     <span className="folio-pill rounded-full px-2.5 py-0.5 font-mono-tech text-xs">
-                      {list.length} twins
+                      {list.length} people
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -333,23 +333,17 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
         </section>
       )}
 
-      {/* Over-Engineered 366-Day Orbital Polar Dial + 12x31 Density Heatmap */}
       <section className="scroll-reveal grid gap-6 lg:grid-cols-[0.95fr_1.25fr]">
-        {/* Orbital 366-Day Ring */}
         <div className="folio-card flex flex-col items-center justify-between rounded-3xl p-5">
           <div className="flex w-full items-center justify-between">
-            <h2 className="inline-flex items-center gap-2 font-display text-2xl">
-              <Cake className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-              366-Day Orbital Dial
-            </h2>
-            <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">Hover or click spike</span>
+            <h2 className="font-display text-2xl">Year wheel</h2>
+            <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">Click any day</span>
           </div>
 
-          <svg viewBox="0 0 320 320" className="my-2 h-72 w-72 select-none" role="img" aria-label="Orbital 366 day birthday radar">
+          <svg viewBox="0 0 320 320" className="my-2 h-72 w-72 select-none" role="img" aria-label="366-day birthday wheel">
             <circle cx={160} cy={160} r={92} fill="none" stroke="var(--border)" strokeWidth={1} />
             <circle cx={160} cy={160} r={134} fill="none" stroke="var(--border)" strokeDasharray="2 4" />
 
-            {/* Month Labels around ring */}
             {MONTH_NAMES.map((m, idx) => {
               const ang = (idx / 12) * Math.PI * 2 - Math.PI / 2;
               const lx = 160 + Math.cos(ang) * 147;
@@ -369,7 +363,6 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
               );
             })}
 
-            {/* Radial Spikes for all 366 days */}
             {orbitalDays.map((d) => {
               const len = d.count === 0 ? 4 : 8 + (d.count / maxDayCount) * 34;
               const x1 = 160 + Math.cos(d.angle) * 92;
@@ -396,7 +389,6 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
               );
             })}
 
-            {/* Center Readout */}
             <text x={160} y={148} textAnchor="middle" fontSize={12} fontFamily="var(--font-mono)" fill="var(--ink-muted)">
               {MONTH_NAMES[(actM || 1) - 1]} {String(actD || 1).padStart(2, "0")}
             </text>
@@ -411,7 +403,7 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
           <div className="w-full border-t border-[var(--border)] pt-3">
             {activeDayStudents.length === 0 ? (
               <p className="text-center font-mono-tech text-xs text-[var(--ink-muted)]">
-                No R20 birthdays on {MONTH_NAMES[(actM || 1) - 1]} {actD}
+                No birthdays on {MONTH_NAMES[(actM || 1) - 1]} {actD}
               </p>
             ) : (
               <div className="flex flex-wrap justify-center gap-1.5">
@@ -430,15 +422,11 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
           </div>
         </div>
 
-        {/* 12x31 Density Heatmap Matrix */}
         <div className="folio-card rounded-3xl p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="inline-flex items-center gap-2 font-display text-2xl">
-              <Calendar className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-              Year Density Matrix (12 × 31)
-            </h2>
+            <h2 className="font-display text-2xl">Full year grid (12 × 31)</h2>
             <span className="font-mono-tech text-[11px] text-[var(--ink-muted)]">
-              Peak: {maxDayCount} on one day
+              Up to {maxDayCount} on a day
             </span>
           </div>
 
@@ -480,7 +468,6 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
             </div>
           </div>
 
-          {/* Selected Date Roster */}
           <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5">
             <div className="mb-2 flex items-center justify-between font-mono-tech text-xs">
               <span>
@@ -489,7 +476,7 @@ export function BirthdaysPage({ students, onSelectStudent }: BirthdaysPageProps)
               <span className="text-[var(--accent)]">{activeDayStudents.length} students</span>
             </div>
             {activeDayStudents.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">Click any bright tile above to inspect students born that day.</p>
+              <p className="text-xs text-[var(--ink-muted)]">Click any bright square above to see who was born then.</p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {activeDayStudents.map((s) => (

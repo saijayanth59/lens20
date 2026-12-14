@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Flame, Network, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Student } from "../types/student";
 import { ConnectPage } from "./ConnectPage";
 import { FlamesPage } from "./FlamesPage";
+import { QuizPage } from "./QuizPage";
 import { TwinStudioPage } from "./TwinStudioPage";
 
 interface PlayPageProps {
   students: Student[];
-  initialTab?: "flames" | "twins" | "compare";
+  initialTab?: "flames" | "twins" | "compare" | "quiz";
   focusedStudent: Student | null;
   pairA: Student | null;
   pairB: Student | null;
@@ -25,11 +25,18 @@ export function PlayPage({
   onSelectStudent,
   onComparePair,
 }: PlayPageProps) {
-  const [tab, setTab] = useState<"flames" | "twins" | "compare">(initialTab);
+  const [tab, setTab] = useState<"flames" | "twins" | "compare" | "quiz">(initialTab);
 
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
+  const tabs = [
+    ["flames", "FLAMES"],
+    ["twins", "Lookalikes & Faces"],
+    ["compare", "Connections & Rooms"],
+    ["quiz", "Guess Who?"],
+  ] as const;
 
   return (
     <div className="space-y-6">
@@ -37,25 +44,30 @@ export function PlayPage({
         <div>
           <h1 className="font-display text-4xl sm:text-5xl">Play</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            FLAMES, celebrity &amp; campus lookalikes, Polaroid snap, and two-person compare.
+            FLAMES, celebrity and campus lookalikes, connections, and guessing games.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["flames", "FLAMES", Flame],
-              ["twins", "Lookalikes", Sparkles],
-              ["compare", "Compare Two", Network],
-            ] as const
-          ).map(([id, label, Icon]) => {
+        <div
+          role="tablist"
+          aria-label="Play modes"
+          className="flex flex-nowrap gap-2 overflow-x-auto pb-1"
+        >
+          {tabs.map(([id, label]) => {
             const active = tab === id;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => setTab(id)}
-                className={`relative isolate inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                  active ? "text-[var(--accent-contrast)]" : "folio-pill hover:bg-[var(--surface-hover)]"
+                role="tab"
+                aria-selected={active}
+                onClick={(e) => {
+                  setTab(id);
+                  e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }}
+                className={`relative isolate shrink-0 rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  active
+                    ? "border border-[var(--ink)] text-[var(--accent-contrast)]"
+                    : "folio-pill hover:bg-[var(--surface-hover)]"
                 }`}
               >
                 {active ? (
@@ -65,7 +77,6 @@ export function PlayPage({
                     className="absolute inset-0 -z-10 rounded-full bg-[var(--accent)]"
                   />
                 ) : null}
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {label}
               </button>
             );
@@ -97,13 +108,15 @@ export function PlayPage({
               initialStudent={focusedStudent}
               onSelectStudent={onSelectStudent}
             />
-          ) : (
+          ) : tab === "compare" ? (
             <ConnectPage
               students={students}
               initialStudentA={pairA}
               initialStudentB={pairB}
               onSelectStudent={onSelectStudent}
             />
+          ) : (
+            <QuizPage students={students} onSelectStudent={onSelectStudent} />
           )}
         </motion.div>
       </AnimatePresence>

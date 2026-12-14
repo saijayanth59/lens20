@@ -165,24 +165,95 @@ def clean_phone(v: Any) -> str | None:
     digits = re.sub(r"\D", "", s)
     if len(digits) == 12 and digits.startswith("91"):
         digits = digits[2:]
-    return digits if digits else None
+    if len(digits) < 7 or set(digits) == {"0"}:
+        return None
+    return digits
 
 
 def normalize_blood_group(raw: str | None) -> str | None:
     if not raw:
         return None
     s = raw.lower().strip()
-    s = s.replace("ve", "").replace("positive", "+").replace("positiv", "+")
-    s = s.replace("negative", "-").replace("negativ", "-")
+    s = (
+        s.replace("(negative", "-")
+        .replace("(positive", "+")
+        .replace("ve", "")
+        .replace("positive", "+")
+        .replace("positiv", "+")
+        .replace("negative", "-")
+        .replace("negativ", "-")
+    )
     s = re.sub(r"\s+", "", s)
     s = s.replace("0", "o")
     if s in {"a+", "a-", "b+", "b-", "ab+", "ab-", "o+", "o-"}:
         return s.upper()
     if s == "aab+":
         return "AB+"
-    if s in {"a", "b", "o", "ab"}:
-        return s.upper()
+    # Ambiguous Rh-less values ("a", "o") are left null so blood compatibility lookups remain strict.
     return None
+
+
+def normalize_ssc_board(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    s = re.sub(r"[^a-z]+", " ", raw.lower()).strip()
+    if not s:
+        return None
+    if "cbse" in s or "central" in s:
+        return "CBSE"
+    if "icse" in s:
+        return "ICSE"
+    state_hints = ("state", "andhra", "andra", "scert", "bseap", "ssc", "ap", "satte")
+    if any(tok == s or tok in s.split() or tok in s for tok in state_hints):
+        return "State Board"
+    return None
+
+
+def classify_school_group(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    u = re.sub(r"[.\-]+", " ", raw.upper()).strip()
+    u = re.sub(r"\s+", " ", u)
+    if "MODEL" in u:
+        return "AP Model School"
+    if "CHAITANYA" in u:
+        return "Sri Chaitanya"
+    if "NARAYANA" in u:
+        return "Narayana"
+    if "BHASHYAM" in u:
+        return "Bhashyam"
+    if any(k in u for k in ("ZPH", "Z P H", "Z P HIGH", "ZP HIGH", "ZPP HIGH", "GOVT", "MUNICIPAL", "MPL HIGH")):
+        return "ZPHS / Govt"
+    if any(k in u for k in ("APSW", "APTW", "APRS", "KGBV", "GURUKUL", "SOCIAL WELFARE", "RESIDENTIAL")):
+        return "Residential / Welfare"
+    return "Other Schools"
+
+
+def extract_pin_code(formatted_addr: str | None, raw_addr: str | None) -> str | None:
+    text = f"{formatted_addr or ''} {raw_addr or ''}"
+    matches = re.findall(r"\b(5\d{5})\b", text)
+    return matches[-1] if matches else None
+
+
+def compute_flames_key(name1: str, name2: str) -> str:
+    c1 = [0] * 26
+    c2 = [0] * 26
+    for ch in name1.lower():
+        o = ord(ch) - 97
+        if 0 <= o < 26:
+            c1[o] += 1
+    for ch in name2.lower():
+        o = ord(ch) - 97
+        if 0 <= o < 26:
+            c2[o] += 1
+    diff = sum(abs(a - b) for a, b in zip(c1, c2))
+    num = diff - 1
+    arr = ["f", "l", "a", "m", "e", "s"]
+    idx = 0
+    while len(arr) > 1:
+        idx = (idx + num) % len(arr)
+        arr.pop(idx)
+    return arr[0]
 
 
 def decode_vec(v: Any) -> list[float] | None:
@@ -231,6 +302,11 @@ def main() -> None:
 
         sid = clean_val(df["ID"][i])
         gender = clean_val(df["GENDER"][i])
+        raw_school = clean_val(df["SCHOOL"][i])
+        raw_ssc_board = clean_val(df["SSC BOARD"][i])
+        raw_addr = clean_val(df["ADDRESS"][i])
+        fmt_addr = clean_val(df["Formatted address"][i])
+        cgpa_val = round(float(clean_val(df["CGPA"][i])), 2) if clean_val(df["CGPA"][i]) is not None else None
         record = {
             "id": sid,
             "name": clean_val(df["NAME"][i]),
@@ -251,31 +327,71 @@ def main() -> None:
             "parentPhone": clean_phone(df["Parent"][i]),
             "mandal": clean_val(df["MANDAL"][i]),
             "district": clean_val(df["DISTRICT"][i]),
-            "school": clean_val(df["SCHOOL"][i]),
+            "school": raw_school,
+            "schoolGroup": classify_school_group(raw_school),
             "ssc": str(df["SSC"][i]) if clean_val(df["SSC"][i]) is not None else None,
-            "sscBoard": clean_val(df["SSC BOARD"][i]),
+            "sscBoard": raw_ssc_board,
+            "sscBoardClean": normalize_ssc_board(raw_ssc_board),
             "cetHtNo": str(df["CET HT NO."][i]) if clean_val(df["CET HT NO."][i]) is not None else None,
-            "address": clean_val(df["ADDRESS"][i]),
-            "formattedAddress": clean_val(df["Formatted address"][i]),
+            "address": raw_addr,
+            "formattedAddress": fmt_addr,
+            "pinCode": extract_pin_code(fmt_addr, raw_addr),
             "lat": lat,
             "lng": lng,
-            "cgpa": round(float(clean_val(df["CGPA"][i])), 2) if clean_val(df["CGPA"][i]) is not None else None,
+            "cgpa": cgpa_val,
             "rank": int(df["RANK"][i]) if clean_val(df["RANK"][i]) is not None else None,
+            "overallRank": None,
             "gpas": gpas,
-            "flames": {
-                "f": int(df["f"][i]),
-                "l": int(df["l"][i]),
-                "a": int(df["a"][i]),
-                "m": int(df["m"][i]),
-                "e": int(df["e"][i]),
-                "s": int(df["s"][i]),
-            },
+            "flames": {"f": 0, "l": 0, "a": 0, "m": 0, "e": 0, "s": 0},
         }
         students.append(record)
 
         enc = decode_vec(df["enc"][i])
         if enc is not None and len(enc) == 128:
             student_encs.append((i, sid, gender, enc))
+
+    # Assign exact overall CGPA rank across all ranked students
+    ranked_indices = sorted(
+        [idx for idx, s in enumerate(students) if s["cgpa"] is not None],
+        key=lambda idx: (-students[idx]["cgpa"], students[idx]["id"]),
+    )
+    prev_cgpa = None
+    prev_rank = 0
+    for pos, idx in enumerate(ranked_indices, start=1):
+        c = students[idx]["cgpa"]
+        if c != prev_cgpa:
+            prev_rank = pos
+            prev_cgpa = c
+        students[idx]["overallRank"] = prev_rank
+
+    # Recompute exact opposite-gender FLAMES counts so totals stay consistent (577 M <-> 505 F)
+    letter_vecs = []
+    for s in students:
+        c = [0] * 26
+        for ch in s["name"].lower():
+            o = ord(ch) - 97
+            if 0 <= o < 26:
+                c[o] += 1
+        letter_vecs.append(c)
+
+    males = [idx for idx, s in enumerate(students) if s["gender"] == "MALE"]
+    females = [idx for idx, s in enumerate(students) if s["gender"] == "FEMALE"]
+    flames_ring = ("f", "l", "a", "m", "e", "s")
+    for mi in males:
+        cm = letter_vecs[mi]
+        fm = students[mi]["flames"]
+        for fi in females:
+            cf = letter_vecs[fi]
+            diff = sum(abs(cm[k] - cf[k]) for k in range(26))
+            num = diff - 1
+            arr = [0, 1, 2, 3, 4, 5]
+            pos = 0
+            while len(arr) > 1:
+                pos = (pos + num) % len(arr)
+                arr.pop(pos)
+            key = flames_ring[arr[0]]
+            fm[key] += 1
+            students[fi]["flames"][key] += 1
 
     celebs: list[tuple[int, str, list[float]]] = []
     for i in range(cnrows):

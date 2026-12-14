@@ -197,9 +197,29 @@ export function LineChartSvg({
   const innerH = height - padT - padB;
   const xStep = innerW / Math.max(1, labels.length - 1);
 
+  const effectiveMinY = useMemo(() => {
+    let lowest = minY;
+    for (const s of series) {
+      for (const v of s.values) {
+        if (v !== null && v !== undefined && v > 0 && v < lowest) {
+          lowest = Math.max(0, Math.floor(v));
+        }
+      }
+    }
+    return lowest;
+  }, [series, minY]);
+
+  const yTicks = useMemo(() => {
+    const ticks: number[] = [];
+    for (let t = effectiveMinY % 2 === 0 ? effectiveMinY : effectiveMinY + 1; t <= maxY; t += 2) {
+      ticks.push(t);
+    }
+    return ticks.length ? ticks : [4, 6, 8, 10];
+  }, [effectiveMinY, maxY]);
+
   const yPos = (v: number) => {
-    const clamped = Math.max(minY, Math.min(maxY, v));
-    return padT + innerH * (1 - (clamped - minY) / (maxY - minY));
+    const clamped = Math.max(effectiveMinY, Math.min(maxY, v));
+    return padT + innerH * (1 - (clamped - effectiveMinY) / Math.max(0.5, maxY - effectiveMinY));
   };
 
   const bandPolygon = useMemo(() => {
@@ -228,8 +248,7 @@ export function LineChartSvg({
           </linearGradient>
         </defs>
 
-        {[4, 6, 8, 10].map((tick) => {
-          if (tick < minY || tick > maxY) return null;
+        {yTicks.map((tick) => {
           const y = yPos(tick);
           return (
             <g key={tick}>
@@ -279,7 +298,7 @@ export function LineChartSvg({
           const stroke = s.color ?? palette[sIdx % palette.length];
           const pts: { x: number; y: number; v: number; idx: number }[] = [];
           s.values.forEach((v, idx) => {
-            if (v !== null && v !== undefined) {
+            if (v !== null && v !== undefined && v > 0) {
               pts.push({ x: padL + idx * xStep, y: yPos(v), v, idx });
             }
           });
@@ -362,16 +381,18 @@ export function LineChartSvg({
 }
 
 export function MiniSparkline({ values }: { values: (number | null)[] }) {
+  const valid = values.filter((v): v is number => v !== null && v > 0);
+  if (valid.length < 2) return <span className="font-mono-tech text-[10px] text-[var(--ink-faint)]">—</span>;
+  const minVal = Math.min(4, Math.floor(Math.min(...valid)));
+  const span = Math.max(1, 10 - minVal);
   const pts: { x: number; y: number }[] = [];
-  const validCount = values.filter((v) => v !== null).length;
-  if (validCount < 2) return <span className="font-mono-tech text-[10px] text-[var(--ink-faint)]">—</span>;
   const w = 78;
   const h = 22;
   values.forEach((v, i) => {
-    if (v === null) return;
+    if (v === null || v <= 0) return;
     const x = (i / Math.max(1, values.length - 1)) * (w - 6) + 3;
-    const clamped = Math.max(4, Math.min(10, v));
-    const y = h - 3 - ((clamped - 4) / 6) * (h - 6);
+    const clamped = Math.max(minVal, Math.min(10, v));
+    const y = h - 3 - ((clamped - minVal) / span) * (h - 6);
     pts.push({ x, y });
   });
   const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");

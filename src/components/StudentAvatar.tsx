@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePhotoSource } from "../hooks/usePhotoSource";
 
 interface StudentAvatarProps {
@@ -39,8 +39,13 @@ export function StudentAvatar({
   const [imgState, setImgState] = useState<"loading" | "loaded" | "fallback-zero" | "emblem">(
     resolvedUrl ? "loading" : "emblem"
   );
+  const skipResetRef = useRef(false);
 
   useEffect(() => {
+    if (skipResetRef.current) {
+      skipResetRef.current = false;
+      return;
+    }
     setImgState(resolvedUrl ? "loading" : "emblem");
   }, [resolvedUrl, id, serial]);
 
@@ -93,7 +98,10 @@ export function StudentAvatar({
         onLoad={() => setImgState("loaded")}
         onError={() => {
           if (imgState !== "fallback-zero" && !resolvedUrl.startsWith("blob:")) {
-            if (serial !== 0) onSerialFallback?.();
+            if (serial !== 0) {
+              skipResetRef.current = true;
+              onSerialFallback?.();
+            }
             setImgState("fallback-zero");
           } else {
             setImgState("emblem");

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Search, UserCheck, X } from "lucide-react";
 import type { Student } from "../types/student";
+import { matchStudentQuery } from "../utils/data";
 import { attachLightDismissFallback, closeModalAnimated } from "../utils/dialog";
 import { StudentAvatar } from "./StudentAvatar";
 
@@ -69,16 +69,8 @@ export function SpotlightSearch({
       else if (id.includes(q)) score = 75;
       else if (name.startsWith(q)) score = 70;
       else if (name.includes(q)) score = 50;
-      else if (
-        (s.mandal?.toLowerCase().includes(q) ?? false) ||
-        (s.district?.toLowerCase().includes(q) ?? false) ||
-        (s.school?.toLowerCase().includes(q) ?? false) ||
-        (s.branch?.toLowerCase().includes(q) ?? false) ||
-        (s.phone?.includes(q) ?? false) ||
-        (s.bloodGroupClean?.toLowerCase() === q)
-      ) {
-        score = 30;
-      }
+      else if (s.bloodGroupClean?.toLowerCase() === q) score = 40;
+      else if (matchStudentQuery(s, q)) score = 30;
       if (score > 0) matches.push({ s, score });
     }
     matches.sort((a, b) => b.score - a.score || (b.s.cgpa ?? 0) - (a.s.cgpa ?? 0));
@@ -104,16 +96,14 @@ export function SpotlightSearch({
     >
       <div className="flex flex-col">
         <h1 id="spotlight-heading" className="sr-only">
-          {mode === "pick-me" ? "Choose your own student profile" : "Search students"}
+          {mode === "pick-me" ? "Choose your own profile" : "Search students"}
         </h1>
         <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3.5">
-          {mode === "pick-me" ? (
-            <UserCheck className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
-          ) : (
-            <Search className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
-          )}
+          <span className="font-mono-tech text-xs text-[var(--accent)]" aria-hidden="true">
+            {mode === "pick-me" ? "YOU" : "/"}
+          </span>
           <label htmlFor="spotlight-input" className="sr-only">
-            Search by name, R20 ID, mandal, or phone
+            Search by name, R20 ID, phone, PIN, mandal, or blood group
           </label>
           <input
             ref={inputRef}
@@ -136,7 +126,7 @@ export function SpotlightSearch({
             placeholder={
               mode === "pick-me"
                 ? "Who are you? Type your name or R20 ID..."
-                : "Find a bro by name, R20 ID, mandal, blood group..."
+                : "Find by name, R20 ID, phone, PIN code, mandal..."
             }
             className="w-full bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus:outline-none"
           />
@@ -144,16 +134,16 @@ export function SpotlightSearch({
             type="button"
             onClick={handleClose}
             aria-label="Close"
-            className="folio-pill flex h-8 w-8 items-center justify-center rounded-full"
+            className="folio-pill flex h-8 w-8 items-center justify-center rounded-full font-mono-tech text-sm"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            ×
           </button>
         </div>
 
         <div className="panel-scroll max-h-[58dvh] divide-y divide-[var(--border)]">
           {results.length === 0 ? (
             <div className="p-8 text-center text-sm text-[var(--ink-muted)]">
-              Nothing for &ldquo;{query}&rdquo;.
+              Nothing found for &ldquo;{query}&rdquo;.
             </div>
           ) : (
             results.map((s, idx) => (
@@ -173,7 +163,9 @@ export function SpotlightSearch({
                     {s.id} · {s.branch ?? "—"} · {s.mandal ?? "—"}, {s.district ?? "—"}
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+                <span className="shrink-0 font-mono-tech text-xs text-[var(--ink-muted)]" aria-hidden="true">
+                  →
+                </span>
               </button>
             ))
           )}

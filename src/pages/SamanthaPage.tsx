@@ -1,4 +1,3 @@
-import { Key, Send, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChartSvg } from "../components/Charts";
 import { useMe } from "../hooks/useProfile";
@@ -19,16 +18,6 @@ interface ChatMsg {
   chart?: { title: string; bars: CopilotChartBar[] };
 }
 
-const SUGGESTIONS = [
-  "Top 10 CSE students",
-  "Average CGPA by branch",
-  "How many students from Guntur?",
-  "Who has O- blood group?",
-  "Birthdays in May",
-  "Tell me about R200001",
-  "Who looks like R200001?",
-];
-
 export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
   const { me } = useMe();
   const [twins, setTwins] = useState<TwinsData | null>(null);
@@ -37,8 +26,8 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
       id: "welcome",
       role: "assistant",
       text: me
-        ? `Hey ${me.name.split(" ")[0]}! 😄 Got R20 questions or need a quick chart?`
-        : "Hey! 😄 I know all the R20 student stuff — got questions or need a chart?",
+        ? `Hi ${me.name.split(" ")[0]}. Ask about your rank, classmates, lookalikes, or anyone in R20.`
+        : "Hi. Ask anything about the R20 batch — ranks, rooms, hometowns, blood donors, lookalikes, or birthdays.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -50,6 +39,21 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
   useEffect(() => {
     loadTwins().then(setTwins).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === "welcome"
+          ? {
+              ...m,
+              text: me
+                ? `Hi ${me.name.split(" ")[0]}. Ask about your rank, classmates, lookalikes, or anyone in R20.`
+                : "Hi. Ask anything about the R20 batch — ranks, rooms, hometowns, blood donors, lookalikes, or birthdays.",
+            }
+          : m
+      )
+    );
+  }, [me]);
 
   useEffect(() => {
     if (messages.length <= 1) return;
@@ -65,6 +69,29 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
     return m;
   }, [students]);
 
+  const suggestions = useMemo(() => {
+    if (me) {
+      return [
+        "My rank and grades",
+        "Who looks like me?",
+        "Who was in my P2 room?",
+        `How am I connected to ${me.id === "R200001" ? "R200500" : "R200001"}?`,
+        "Who can donate blood to O+?",
+        "Students who beat PUC",
+        "Missing IDs",
+      ];
+    }
+    return [
+      "Top 10 CSE students",
+      "Average CGPA by branch",
+      "How many students from Guntur?",
+      "Who can donate blood to AB-?",
+      "Birthdays in May",
+      "Missing IDs",
+      "Students who beat PUC",
+    ];
+  }, [me]);
+
   const submitPrompt = async (raw: string) => {
     const prompt = raw.trim();
     if (!prompt || busy) return;
@@ -75,7 +102,7 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
     setBusy(true);
 
     try {
-      const localReply = answerOfflineCopilot(prompt, students, twins);
+      const localReply = answerOfflineCopilot(prompt, students, twins, me);
       if (byokKey.trim() && !localReply.chart && !localReply.studentIds?.length) {
         const aiText = await askByokGemini(byokKey.trim(), prompt, students);
         setMessages((prev) => [
@@ -95,13 +122,13 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
         ]);
       }
     } catch (err) {
-      const fallback = answerOfflineCopilot(prompt, students, twins);
+      const fallback = answerOfflineCopilot(prompt, students, twins, me);
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: "assistant",
-          text: `${fallback.text}\n\n_(BYOK note: ${err instanceof Error ? err.message : "fell back to offline mode"})_`,
+          text: `${fallback.text}\n\n(Note: ${err instanceof Error ? err.message : "used offline answer"})`,
           studentIds: fallback.studentIds,
           chart: fallback.chart,
         },
@@ -117,23 +144,22 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
         <div>
           <h1 className="font-display text-4xl sm:text-5xl">Samantha</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Ask anything about the R20 batch — instant answers &amp; charts right here.
+            Ask plain questions about the R20 batch — answers and charts appear right away.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowKeyBox((v) => !v)}
-          className="folio-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono-tech text-xs hover:bg-[var(--surface-hover)]"
+          className="folio-pill rounded-full px-3.5 py-1.5 font-mono-tech text-xs hover:bg-[var(--surface-hover)]"
         >
-          <Key className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-          {byokKey ? "Gemini Key Active" : "Gemini Key (optional)"}
+          {byokKey ? "Gemini Key Saved" : "Gemini Key (optional)"}
         </button>
       </div>
 
       {showKeyBox ? (
         <div className="folio-card rounded-2xl p-4">
           <label htmlFor="byok-key" className="mb-1 block font-mono-tech text-[11px] uppercase text-[var(--ink-muted)]">
-            Optional BYOK Gemini API Key (kept in memory only)
+            Optional Gemini API Key (stays in memory only)
           </label>
           <input
             id="byok-key"
@@ -146,9 +172,8 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
         </div>
       ) : null}
 
-      {/* Suggestion Chips */}
       <div className="flex flex-wrap gap-1.5">
-        {SUGGESTIONS.map((s) => (
+        {suggestions.map((s) => (
           <button
             key={s}
             type="button"
@@ -160,7 +185,6 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
         ))}
       </div>
 
-      {/* Transcript */}
       <div
         ref={transcriptRef}
         className="folio-card panel-scroll flex h-[54dvh] flex-col gap-4 rounded-3xl p-5"
@@ -177,9 +201,8 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
                   : `${m.chart ? "w-full max-w-[96%]" : "max-w-[90%]"} border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--ink)]`
               }`}
             >
-              <div className="mb-1 flex items-center gap-1.5 font-mono-tech text-[10px] uppercase opacity-75">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                <span>{m.role === "user" ? "You" : "Samantha"}</span>
+              <div className="mb-1 font-mono-tech text-[10px] uppercase opacity-75">
+                {m.role === "user" ? "You" : "Samantha"}
               </div>
               <div className="whitespace-pre-line">
                 {m.text.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
@@ -223,7 +246,6 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
         ))}
       </div>
 
-      {/* Input */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -232,24 +254,22 @@ export function SamanthaPage({ students, onSelectStudent }: SamanthaPageProps) {
         className="flex gap-2"
       >
         <label htmlFor="chat-prompt" className="sr-only">
-          Ask Samantha a question about R20 students
+          Ask Samantha a question
         </label>
         <input
           id="chat-prompt"
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about toppers, branches, districts, blood groups, birthdays, FLAMES..."
+          placeholder="Ask about your rank, connections, grades, rooms, blood donors, PINs..."
           className="flex-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-5 py-3 text-sm"
         />
         <button
           type="submit"
           disabled={busy}
-          aria-label="Send message"
-          className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--accent-contrast)] disabled:opacity-50"
+          className="min-h-[46px] rounded-full bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--accent-contrast)] disabled:opacity-50"
         >
-          <Send className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Send</span>
+          Send
         </button>
       </form>
     </div>

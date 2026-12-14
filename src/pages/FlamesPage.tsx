@@ -1,7 +1,6 @@
 import confetti from "canvas-confetti";
 import { motion } from "framer-motion";
-import { Flame, Network, Shuffle, Trophy } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChartSvg } from "../components/Charts";
 import { StudentAvatar } from "../components/StudentAvatar";
 import { useMe } from "../hooks/useProfile";
@@ -30,6 +29,7 @@ export function FlamesPage({
   const [query1, setQuery1] = useState("");
   const [query2, setQuery2] = useState("");
   const [oracleStep, setOracleStep] = useState<number>(5);
+  const replayTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
     if (initialStudent) {
@@ -42,14 +42,17 @@ export function FlamesPage({
     }
   }, [initialStudent, me]);
 
-  // Animate orbital FLAMES elimination sequence when players change
   useEffect(() => {
+    replayTimersRef.current.forEach(clearTimeout);
+    replayTimersRef.current = [];
     setOracleStep(0);
-    const timers: ReturnType<typeof setTimeout>[] = [];
     for (let k = 1; k <= 5; k++) {
-      timers.push(setTimeout(() => setOracleStep(k), k * 280));
+      replayTimersRef.current.push(setTimeout(() => setOracleStep(k), k * 280));
     }
-    return () => timers.forEach(clearTimeout);
+    return () => {
+      replayTimersRef.current.forEach(clearTimeout);
+      replayTimersRef.current = [];
+    };
   }, [bro1Id, bro2Id]);
 
   const bro1 = useMemo(() => students.find((s) => s.id === bro1Id) ?? students[0], [students, bro1Id]);
@@ -164,9 +167,8 @@ export function FlamesPage({
                 <button
                   type="button"
                   onClick={() => setBro1Id(students[Math.floor(Math.random() * students.length)].id)}
-                  className="folio-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono-tech text-[11px]"
+                  className="folio-pill rounded-full px-2.5 py-1 font-mono-tech text-[11px] hover:bg-[var(--surface-hover)]"
                 >
-                  <Shuffle className="h-3 w-3" aria-hidden="true" />
                   Random
                 </button>
               </div>
@@ -216,9 +218,8 @@ export function FlamesPage({
                 <button
                   type="button"
                   onClick={() => setBro2Id(oppPool[Math.floor(Math.random() * oppPool.length)]?.id ?? "")}
-                  className="folio-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono-tech text-[11px]"
+                  className="folio-pill rounded-full px-2.5 py-1 font-mono-tech text-[11px] hover:bg-[var(--surface-hover)]"
                 >
-                  <Shuffle className="h-3 w-3" aria-hidden="true" />
                   Random
                 </button>
               </div>
@@ -310,13 +311,13 @@ export function FlamesPage({
                     <div className="grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 text-left md:grid-cols-2">
                       <div>
                         <div className="mb-1.5 font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                          {bro1.name.split(" ")[0]} · residual highlighted
+                          {bro1.name.split(" ")[0]} · leftover letters
                         </div>
                         <div className="flex flex-wrap gap-1">{renderTiles(bro1.name)}</div>
                       </div>
                       <div>
                         <div className="mb-1.5 font-mono-tech text-[10px] text-[var(--ink-muted)]">
-                          {bro2.name.split(" ")[0]} · residual highlighted
+                          {bro2.name.split(" ")[0]} · leftover letters
                         </div>
                         <div className="flex flex-wrap gap-1">{renderTiles(bro2.name)}</div>
                       </div>
@@ -376,8 +377,10 @@ export function FlamesPage({
                       </svg>
 
                       <div className="text-left">
-                        <div className="inline-flex items-center gap-2 font-display text-5xl sm:text-6xl">
-                          <span aria-hidden="true">{resultMeta.emoji}</span>
+                        <div className="inline-flex items-center gap-3 font-display text-5xl sm:text-6xl">
+                          <span className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-strong)] font-mono-tech text-xl text-[var(--accent)]">
+                            {resultMeta.short}
+                          </span>
                           <span>{settled ? result1v1.label : "Counting..."}</span>
                         </div>
                         <p className="mt-1 text-sm text-[var(--ink-muted)]">{resultMeta.tagline}</p>
@@ -386,9 +389,11 @@ export function FlamesPage({
                           <button
                             type="button"
                             onClick={() => {
+                              replayTimersRef.current.forEach(clearTimeout);
+                              replayTimersRef.current = [];
                               setOracleStep(0);
                               for (let k = 1; k <= 5; k++) {
-                                setTimeout(() => setOracleStep(k), k * 260);
+                                replayTimersRef.current.push(setTimeout(() => setOracleStep(k), k * 260));
                               }
                             }}
                             className="folio-pill rounded-full px-3.5 py-1.5 font-mono-tech text-xs hover:bg-[var(--surface-hover)]"
@@ -398,15 +403,14 @@ export function FlamesPage({
                           <button
                             type="button"
                             onClick={() => onComparePair(bro1, bro2)}
-                            className="folio-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold hover:bg-[var(--surface-hover)]"
+                            className="folio-pill rounded-full px-4 py-1.5 text-xs font-semibold hover:bg-[var(--surface-hover)]"
                           >
-                            <Network className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                             Compare Full Profiles →
                           </button>
                         </div>
 
                         <div className="mt-4 font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                          Eliminated: {result1v1.steps.slice(0, oracleStep).map((s) => s.eliminated).join(" → ") || "…"}
+                          Crossed out: {result1v1.steps.slice(0, oracleStep).map((s) => s.eliminated).join(" → ") || "…"}
                         </div>
                       </div>
                     </div>
@@ -421,12 +425,9 @@ export function FlamesPage({
           <section className="folio-card rounded-3xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="inline-flex items-center gap-2 font-display text-2xl">
-                  <Flame className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
-                  1 vs N Constellation
-                </h2>
+                <h2 className="font-display text-2xl">One person against everyone</h2>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Flames {nBro.name} against every opposite-gender student. Click any bar to reveal the list!
+                  See how {nBro.name} lands with every opposite-gender classmate. Click a bar to open the list.
                 </p>
               </div>
               <select
@@ -490,7 +491,7 @@ export function FlamesPage({
         <div className="space-y-4">
           <div className="folio-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3 font-mono-tech text-xs">
             <span>Boys: <strong>{genderTotals.mc}</strong> · Girls: <strong>{genderTotals.fc}</strong></span>
-            <span className="text-[var(--ink-muted)]">All 6 FLAMES categories (fixed from original app)</span>
+            <span className="text-[var(--ink-muted)]">All 6 outcomes across the live batch</span>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -498,8 +499,10 @@ export function FlamesPage({
               <section key={meta.key} className="folio-card rounded-3xl p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="inline-flex items-center gap-2 font-display text-2xl">
-                    <Trophy className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
-                    {meta.emoji} {meta.label}
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border-strong)] font-mono-tech text-xs text-[var(--accent)]">
+                      {meta.short}
+                    </span>
+                    {meta.label}
                   </h2>
                   {meta.key === "s" ? (
                     <span className="folio-pill rounded-full px-2.5 py-0.5 font-mono-tech text-[11px]">

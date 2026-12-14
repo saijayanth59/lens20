@@ -1,10 +1,11 @@
 import { motion } from "framer-motion";
-import { Cake, Flame, MapPin, MessageCircle, Search, Shuffle, Sparkles, UserCheck, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { LineChartSvg } from "../components/Charts";
 import { ConstellationGraph, type GraphRelation } from "../components/ConstellationGraph";
 import { StudentAvatar } from "../components/StudentAvatar";
 import { TiltCard } from "../components/TiltCard";
+import { useFilmMode } from "../hooks/useFilmMode";
+import { usePhotoSource } from "../hooks/usePhotoSource";
 import { useMe } from "../hooks/useProfile";
 import type { RouteId, Student, TwinsData } from "../types/student";
 import {
@@ -15,9 +16,11 @@ import {
   formatDobDisplay,
   isBirthdayOn,
   loadTwins,
+  matchStudentQuery,
   SEM_KEYS,
   SEM_LABELS,
 } from "../utils/data";
+import { generateYearbookCardPng } from "../utils/yearbookCard";
 
 interface HomePageProps {
   students: Student[];
@@ -34,11 +37,14 @@ export function HomePage({
   onOpenPickMe,
   onJumpToPlay,
 }: HomePageProps) {
+  const { mode } = useFilmMode();
+  const { resolvePhotoUrl } = usePhotoSource();
   const { me, setMeId } = useMe();
   const [quickQuery, setQuickQuery] = useState("");
   const [twins, setTwins] = useState<TwinsData | null>(null);
   const [graphRel, setGraphRel] = useState<GraphRelation>("circle");
   const [guestIdx, setGuestIdx] = useState(0);
+  const [savingCard, setSavingCard] = useState(false);
 
   useEffect(() => {
     loadTwins().then(setTwins).catch(() => {});
@@ -59,17 +65,9 @@ export function HomePage({
   }, [students, today]);
 
   const quickHits = useMemo(() => {
-    const q = quickQuery.trim().toLowerCase();
+    const q = quickQuery.trim();
     if (!q) return [];
-    return students
-      .filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.id.toLowerCase().includes(q) ||
-          (s.mandal?.toLowerCase().includes(q) ?? false) ||
-          (s.phone?.includes(q) ?? false)
-      )
-      .slice(0, 8);
+    return students.filter((s) => matchStudentQuery(s, q)).slice(0, 8);
   }, [quickQuery, students]);
 
   const graphCenter = me ?? students[guestIdx % Math.max(1, students.length)];
@@ -86,9 +84,24 @@ export function HomePage({
     return { name: twins.celebrities[hit[0]], pct: distToConfidence(hit[1]) };
   }, [me, twins]);
 
+  const downloadMyCard = async () => {
+    if (!me || savingCard) return;
+    setSavingCard(true);
+    try {
+      const url = await generateYearbookCardPng(me, resolvePhotoUrl(me.id, 0), twins, mode);
+      if (url) {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${me.id}-yearbook.png`;
+        a.click();
+      }
+    } finally {
+      setSavingCard(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* 3D Personal Credential / Guest Bar + Quick Search */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -106,11 +119,11 @@ export function HomePage({
                     <span>{me.id}</span>
                     <span>·</span>
                     <span>{me.branch ?? "R20"}</span>
-                    {me.rank ? <span className="text-[var(--accent)]">· Rank #{me.rank}</span> : null}
+                    {me.overallRank ? <span className="text-[var(--accent)]">· #{me.overallRank} Overall</span> : null}
                     {me.cgpa ? <span>· CGPA {me.cgpa}</span> : null}
                   </div>
                   <h1 className="mt-0.5 font-display text-3xl sm:text-4xl">
-                    Hey, {me.name.split(" ")[0].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+                    Hi, {me.name.split(" ")[0].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
                   </h1>
                 </div>
               </div>
@@ -118,19 +131,25 @@ export function HomePage({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => onJumpToPlay("flames", me)}
-                  className="folio-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                  onClick={downloadMyCard}
+                  disabled={savingCard}
+                  className="folio-pill rounded-full px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
                 >
-                  <Flame className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                  {savingCard ? "Saving..." : "Save card ↓"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onJumpToPlay("flames", me)}
+                  className="folio-pill rounded-full px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                >
                   Your FLAMES
                 </button>
                 {myTopCeleb ? (
                   <button
                     type="button"
                     onClick={() => onJumpToPlay("twins", me)}
-                    className="folio-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                    className="folio-pill rounded-full px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                     Twin: {myTopCeleb.name} ({myTopCeleb.pct}%)
                   </button>
                 ) : null}
@@ -155,39 +174,31 @@ export function HomePage({
               <div>
                 <h1 className="font-display text-4xl sm:text-5xl">bros</h1>
                 <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                  {students.length} R20 students · pick yourself to center the network and charts on you.
+                  {students.length} R20 classmates · pick yourself to center graphs and comparisons around you.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onOpenPickMe}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-contrast)]"
+                className="min-h-[40px] rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-contrast)]"
               >
-                <UserCheck className="h-4 w-4" aria-hidden="true" />
                 Who are you?
               </button>
             </div>
           )}
 
-          {/* Direct Quick Search */}
           <div className="mt-5">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
-                aria-hidden="true"
-              />
-              <label htmlFor="home-quick-search" className="sr-only">
-                Quick search students
-              </label>
-              <input
-                id="home-quick-search"
-                type="search"
-                value={quickQuery}
-                onChange={(e) => setQuickQuery(e.target.value)}
-                placeholder="Find anyone by name, R20 ID, mandal, or phone..."
-                className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] py-2.5 pl-10 pr-4 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
-              />
-            </div>
+            <label htmlFor="home-quick-search" className="sr-only">
+              Quick search students
+            </label>
+            <input
+              id="home-quick-search"
+              type="search"
+              value={quickQuery}
+              onChange={(e) => setQuickQuery(e.target.value)}
+              placeholder="Find anyone by name, R20 ID, mandal, PIN, or phone..."
+              className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-faint)]"
+            />
 
             {quickHits.length > 0 ? (
               <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -213,25 +224,20 @@ export function HomePage({
         </TiltCard>
       </motion.section>
 
-      {/* Interactive Physics Constellation + Percentile River SGPA */}
       <div className="grid gap-6 lg:grid-cols-2">
         {graphCenter ? (
           <section className="folio-card rounded-3xl p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                <h2 className="font-display text-2xl">
-                  {me ? "Your Physics Network" : `${graphCenter.name.split(" ")[0]}'s Network`}
-                </h2>
-              </div>
+              <h2 className="font-display text-2xl">
+                {me ? "People around you" : `People around ${graphCenter.name.split(" ")[0]}`}
+              </h2>
               {!me ? (
                 <button
                   type="button"
                   onClick={() => setGuestIdx((i) => i + 37)}
-                  className="folio-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono-tech text-[11px] hover:bg-[var(--surface-hover)]"
+                  className="folio-pill rounded-full px-3 py-1 font-mono-tech text-[11px] hover:bg-[var(--surface-hover)]"
                 >
-                  <Shuffle className="h-3 w-3" aria-hidden="true" />
-                  Shuffle center
+                  Another person
                 </button>
               ) : null}
             </div>
@@ -242,7 +248,7 @@ export function HomePage({
                   ["circle", "PUC Class"],
                   ["hometown", "School & Mandal"],
                   ["flames", "FLAMES Sparks"],
-                  ["twins", "Face Twins"],
+                  ["twins", "Lookalikes"],
                 ] as const
               ).map(([rel, label]) => (
                 <button
@@ -270,23 +276,22 @@ export function HomePage({
           </section>
         ) : null}
 
-        {/* Percentile River SGPA Chart */}
         <section className="folio-card flex flex-col justify-between rounded-3xl p-5">
           <div>
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl">
-                {me ? `Your SGPAs vs ${me.branch} P25–P75` : "Cohort SGPA Percentile River"}
+                {me ? `Your grades vs ${me.branch}` : "Grades across 11 semesters"}
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate("insights")}
                 className="font-mono-tech text-xs text-[var(--accent)] hover:underline"
               >
-                Full analytics →
+                More charts →
               </button>
             </div>
             <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-              Shaded interquartile river (25th–75th percentile) across all 11 semesters.
+              Shaded band shows the middle half (25%–75%) from P1S1 to E4S1.
             </p>
           </div>
 
@@ -296,7 +301,7 @@ export function HomePage({
               band={{
                 low: branchBands.map((b) => b.p25 || null),
                 high: branchBands.map((b) => b.p75 || null),
-                label: `${me?.branch ?? "Cohort"} IQR (P25–P75)`,
+                label: `${me?.branch ?? "Batch"} middle half`,
               }}
               series={
                 me
@@ -304,7 +309,7 @@ export function HomePage({
                       {
                         id: me.id,
                         label: me.name.split(" ")[0],
-                        values: SEM_KEYS.map((k) => (me.gpas[k] !== undefined ? (me.gpas[k] as number) : null)),
+                        values: SEM_KEYS.map((k) => (me.gpas[k] && me.gpas[k]! > 0 ? me.gpas[k]! : null)),
                       },
                       {
                         id: "branch-med",
@@ -316,46 +321,41 @@ export function HomePage({
                   : [
                       {
                         id: "cohort-med",
-                        label: "Cohort median",
+                        label: "Batch median",
                         values: branchBands.map((b) => b.median || null),
                       },
                     ]
               }
               height={225}
-              ariaLabel="SGPA percentile river chart"
+              ariaLabel="Semester grades across 11 terms"
             />
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 font-mono-tech text-xs">
-            <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-              <MapPin className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-              {me ? `${me.mandal ?? "—"}, ${me.district ?? "—"}` : "17 districts · 230 mandals"}
+            <span className="text-[var(--ink-muted)]">
+              {me ? `${me.mandal ?? "—"}, ${me.district ?? "—"}` : "17 districts · 230 mandals · 891 schools"}
             </span>
             <button
               type="button"
               onClick={() => onNavigate("insights")}
               className="folio-pill rounded-full px-3 py-1 hover:bg-[var(--surface-hover)]"
             >
-              Open Geo Map
+              Open Map
             </button>
           </div>
         </section>
       </div>
 
-      {/* Birthdays + Quick Shortcuts */}
       <div className="scroll-reveal grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="folio-card rounded-3xl p-5">
           <div className="flex items-center justify-between">
-            <h2 className="inline-flex items-center gap-2 font-display text-2xl">
-              <Cake className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-              Birthdays
-            </h2>
+            <h2 className="font-display text-2xl">Birthdays</h2>
             <button
               type="button"
               onClick={() => onNavigate("birthdays")}
               className="font-mono-tech text-xs text-[var(--accent)] hover:underline"
             >
-              366-day radar →
+              Full calendar →
             </button>
           </div>
 
@@ -381,12 +381,11 @@ export function HomePage({
                   </button>
                   {b.phone ? (
                     <a
-                      href={`https://wa.me/91${b.phone}?text=${encodeURIComponent("Happy Birthday! ✨")}`}
+                      href={`https://wa.me/91${b.phone}?text=${encodeURIComponent("Happy Birthday!")}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)]"
+                      className="shrink-0 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)]"
                     >
-                      <MessageCircle className="h-3 w-3" aria-hidden="true" />
                       Wish
                     </a>
                   ) : null}
@@ -394,7 +393,7 @@ export function HomePage({
               ))}
             </div>
           ) : (
-            <p className="mt-3 text-xs text-[var(--ink-muted)]">No birthdays today. Coming up next:</p>
+            <p className="mt-3 text-xs text-[var(--ink-muted)]">No birthdays today. Next up:</p>
           )}
 
           {upcomingBirthdays.length > 0 ? (
@@ -418,10 +417,10 @@ export function HomePage({
           <div className="mt-3 grid grid-cols-2 gap-2.5">
             {(
               [
-                ["directory", "Directory", `${students.length} profiles`],
-                ["insights", "Insights", "River, map & names"],
-                ["play", "Play", "Flames, 128-d & booth"],
-                ["chat", "Samantha", "Instant R20 Q&A"],
+                ["directory", "Search", `${students.length} profiles`],
+                ["insights", "Insights", "Grades, admissions & map"],
+                ["play", "Play", "Flames, lookalikes & quiz"],
+                ["chat", "Samantha", "Ask questions in plain text"],
               ] as const
             ).map(([route, title, sub]) => (
               <button

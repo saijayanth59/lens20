@@ -61,6 +61,7 @@ export function PhotoSourceProvider({ children }: { children: ReactNode }) {
     }
   });
   const [remoteStatus, setRemoteStatus] = useState<RemoteStatus>("checking");
+  const [remoteLayout, setRemoteLayout] = useState<"nested" | "flat">("nested");
   const [localMap, setLocalMap] = useState<Map<string, string[]>>(() => new Map());
   const objectUrlsRef = useRef<string[]>([]);
 
@@ -69,11 +70,17 @@ export function PhotoSourceProvider({ children }: { children: ReactNode }) {
     const clean = normalizeBase(url);
     const okNested = await probeUrl(`${clean}/R200001/0.jpg`);
     if (okNested) {
+      setRemoteLayout("nested");
       setRemoteStatus("online");
       return;
     }
     const okFlat = await probeUrl(`${clean}/R200001.jpg`);
-    setRemoteStatus(okFlat ? "online" : "missing");
+    if (okFlat) {
+      setRemoteLayout("flat");
+      setRemoteStatus("online");
+      return;
+    }
+    setRemoteStatus("missing");
   }, []);
 
   useEffect(() => {
@@ -150,11 +157,13 @@ export function PhotoSourceProvider({ children }: { children: ReactNode }) {
         return localList[((serial % localList.length) + localList.length) % localList.length];
       }
       if (remoteStatus === "online") {
-        return `${normalizeBase(baseUrl)}/${id}/${serial}.jpg`;
+        return remoteLayout === "flat"
+          ? `${normalizeBase(baseUrl)}/${id}.jpg`
+          : `${normalizeBase(baseUrl)}/${id}/${serial}.jpg`;
       }
       return null;
     },
-    [localMap, remoteStatus, baseUrl]
+    [localMap, remoteStatus, remoteLayout, baseUrl]
   );
 
   const getSerialCount = useCallback(

@@ -54,15 +54,19 @@ export interface Student {
   mandal: string | null;
   district: string | null;
   school: string | null;
+  schoolGroup: string | null;
   ssc: string | null;
   sscBoard: string | null;
+  sscBoardClean: string | null;
   cetHtNo: string | null;
   address: string | null;
   formattedAddress: string | null;
+  pinCode: string | null;
   lat: number | null;
   lng: number | null;
   cgpa: number | null;
   rank: number | null;
+  overallRank: number | null;
   gpas: StudentGpas;
   flames: StudentFlamesCounts;
 }

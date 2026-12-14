@@ -42,16 +42,15 @@ export const FLAME_META: {
   index: number;
   label: string;
   short: string;
-  emoji: string;
   color: string;
   tagline: string;
 }[] = [
-  { key: "f", index: 0, label: "Friends", short: "F", emoji: "🤝", color: "#38bdf8", tagline: "Unbreakable campus crew" },
-  { key: "l", index: 1, label: "Lovers", short: "L", emoji: "💘", color: "#f45b84", tagline: "Main-character spark" },
-  { key: "a", index: 2, label: "Affection", short: "A", emoji: "✨", color: "#8b5cf6", tagline: "Soft spot & admiration" },
-  { key: "m", index: 3, label: "Marriage", short: "M", emoji: "💍", color: "#f59e0b", tagline: "Yearbook endgame" },
-  { key: "e", index: 4, label: "Enemies", short: "E", emoji: "⚡", color: "#ef4444", tagline: "Playful academic rivalry" },
-  { key: "s", index: 5, label: "Siblings", short: "S", emoji: "🫂", color: "#10b981", tagline: "Certified bro/sis energy" },
+  { key: "f", index: 0, label: "Friends", short: "F", color: "#38bdf8", tagline: "Close friends" },
+  { key: "l", index: 1, label: "Lovers", short: "L", color: "#f45b84", tagline: "More than friends" },
+  { key: "a", index: 2, label: "Affection", short: "A", color: "#8b5cf6", tagline: "Soft spot" },
+  { key: "m", index: 3, label: "Marriage", short: "M", color: "#f59e0b", tagline: "Meant to stay" },
+  { key: "e", index: 4, label: "Enemies", short: "E", color: "#ef4444", tagline: "Playful rivalry" },
+  { key: "s", index: 5, label: "Siblings", short: "S", color: "#10b981", tagline: "Like family" },
 ];
 
 export function getPhotoUrl(id: string, serial = 0): string {
@@ -267,7 +266,7 @@ export function computeSemesterBands(students: Student[]): SemPercentileBand[] {
   return SEM_KEYS.map((k) => {
     const vals = students
       .map((s) => s.gpas[k])
-      .filter((v): v is number => v !== undefined)
+      .filter((v): v is number => v !== undefined && v > 0)
       .sort((a, b) => a - b);
     if (vals.length === 0) {
       return { label: SEM_LABELS[k], p25: 0, median: 0, p75: 0, mean: 0 };
@@ -282,6 +281,71 @@ export function computeSemesterBands(students: Student[]): SemPercentileBand[] {
       mean: Math.round(mean * 100) / 100,
     };
   });
+}
+
+export const PUC_KEYS: (keyof StudentGpas)[] = ["p1s1", "p1s2", "p2s1", "p2s2"];
+export const ENG_KEYS: (keyof StudentGpas)[] = ["e1s1", "e1s2", "e2s1", "e2s2", "e3s1", "e3s2", "e4s1"];
+
+export function computePhaseAverage(s: Student, keys: (keyof StudentGpas)[]): number | null {
+  const vals = keys
+    .map((k) => s.gpas[k])
+    .filter((v): v is number => v !== undefined && v > 0);
+  if (vals.length === 0) return null;
+  return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100;
+}
+
+export function matchStudentQuery(s: Student, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    s.name.toLowerCase().includes(q) ||
+    s.id.toLowerCase().includes(q) ||
+    (s.phone?.includes(q) ?? false) ||
+    (s.phone2?.includes(q) ?? false) ||
+    (s.parentPhone?.includes(q) ?? false) ||
+    (s.pinCode?.includes(q) ?? false) ||
+    (s.cetHtNo?.toLowerCase().includes(q) ?? false) ||
+    (s.ssc?.toLowerCase().includes(q) ?? false) ||
+    (s.mandal?.toLowerCase().includes(q) ?? false) ||
+    (s.district?.toLowerCase().includes(q) ?? false) ||
+    (s.school?.toLowerCase().includes(q) ?? false) ||
+    (s.father?.toLowerCase().includes(q) ?? false) ||
+    (s.mother?.toLowerCase().includes(q) ?? false)
+  );
+}
+
+const BLOOD_DONORS_MAP: Record<string, string[]> = {
+  "O-": ["O-"],
+  "O+": ["O-", "O+"],
+  "A-": ["O-", "A-"],
+  "A+": ["O-", "O+", "A-", "A+"],
+  "B-": ["O-", "B-"],
+  "B+": ["O-", "O+", "B-", "B+"],
+  "AB-": ["O-", "A-", "B-", "AB-"],
+  "AB+": ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"],
+};
+
+export const BLOOD_TYPES = ["O+", "B+", "A+", "AB+", "O-", "B-", "A-", "AB-"] as const;
+
+export function getCompatibleDonorTypes(recipient: string): string[] {
+  return BLOOD_DONORS_MAP[recipient.toUpperCase()] ?? [];
+}
+
+export function buildCetCenterLookup(students: Student[]): Map<string, string> {
+  const counts = new Map<string, Map<string, number>>();
+  for (const s of students) {
+    if (!s.cetHtNo || !s.district) continue;
+    const prefix = s.cetHtNo.slice(0, 4);
+    const inner = counts.get(prefix) ?? new Map<string, number>();
+    inner.set(s.district, (inner.get(s.district) ?? 0) + 1);
+    counts.set(prefix, inner);
+  }
+  const out = new Map<string, string>();
+  for (const [prefix, distMap] of counts.entries()) {
+    const sorted = [...distMap.entries()].sort((a, b) => b[1] - a[1]);
+    if (sorted[0]) out.set(prefix, sorted[0][0]);
+  }
+  return out;
 }
 
 export function computeFlames(name1: string, name2: string): FlameResult {

@@ -1,5 +1,4 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { ArrowUp } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Navbar } from "./components/Navbar";
 import { PhotoSourceDialog } from "./components/PhotoSourceDialog";
@@ -221,9 +220,9 @@ function ArchiveShell({ students, loading, error }: { students: Student[]; loadi
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
         aria-label="Scroll back to top"
-        className="back-to-top folio-card fixed bottom-5 right-5 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full shadow-lg hover:bg-[var(--surface-hover)] active:scale-95"
+        className="back-to-top folio-card fixed bottom-5 right-5 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full font-mono-tech text-sm font-semibold text-[var(--accent)] shadow-lg hover:bg-[var(--surface-hover)] active:scale-95"
       >
-        <ArrowUp className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+        ↑
       </button>
 
       <SpotlightSearch
