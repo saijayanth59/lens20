@@ -29,6 +29,7 @@ export function FlamesPage({
   const [selectedFlameBar, setSelectedFlameBar] = useState<string | null>(null);
   const [query1, setQuery1] = useState("");
   const [query2, setQuery2] = useState("");
+  const [oracleStep, setOracleStep] = useState<number>(5);
 
   useEffect(() => {
     if (initialStudent) {
@@ -40,6 +41,16 @@ export function FlamesPage({
       setNBroId(me.id);
     }
   }, [initialStudent, me]);
+
+  // Animate orbital FLAMES elimination sequence when players change
+  useEffect(() => {
+    setOracleStep(0);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (let k = 1; k <= 5; k++) {
+      timers.push(setTimeout(() => setOracleStep(k), k * 280));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [bro1Id, bro2Id]);
 
   const bro1 = useMemo(() => students.find((s) => s.id === bro1Id) ?? students[0], [students, bro1Id]);
   const oppPool = useMemo(() => {
@@ -257,57 +268,151 @@ export function FlamesPage({
               transition={{ type: "spring", stiffness: 260, damping: 22 }}
               className="folio-card rounded-3xl p-6 text-center"
             >
-              <div className="flex justify-center gap-2 sm:gap-3">
-                {FLAME_META.map((m) => {
-                  const active = m.key === result1v1.key;
-                  return (
-                    <div
-                      key={m.key}
-                      className={`flex h-12 w-12 items-center justify-center rounded-2xl border font-display text-2xl transition-all ${
-                        active
-                          ? "scale-110 border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)] shadow-lg"
-                          : "border-[var(--border)] bg-[var(--bg-elevated)] opacity-35 line-through"
-                      }`}
-                    >
-                      {m.short}
+              {/* Kinetic Letter Cancellation Strip */}
+              {(() => {
+                const countCommon = new Map<string, number>();
+                result1v1.sharedLetters.forEach((l) => countCommon.set(l.char, l.count));
+                const renderTiles = (name: string) => {
+                  const used = new Map<string, number>();
+                  return name
+                    .toUpperCase()
+                    .split("")
+                    .map((ch, idx) => {
+                      if (!/[A-Z]/.test(ch)) {
+                        return <span key={idx} className="w-2" />;
+                      }
+                      const limit = countCommon.get(ch) ?? 0;
+                      const soFar = used.get(ch) ?? 0;
+                      const cancelled = soFar < limit;
+                      if (cancelled) used.set(ch, soFar + 1);
+                      return (
+                        <span
+                          key={idx}
+                          className={`inline-flex h-7 w-6 items-center justify-center rounded-md font-mono-tech text-xs transition-all duration-300 ${
+                            cancelled
+                              ? "bg-[var(--surface-2)] text-[var(--ink-faint)] line-through opacity-45"
+                              : "border border-[var(--accent)] bg-[var(--accent-soft)] font-bold text-[var(--ink)]"
+                          }`}
+                        >
+                          {ch}
+                        </span>
+                      );
+                    });
+                };
+
+                const eliminatedSet = new Set(
+                  result1v1.steps.slice(0, oracleStep).map((s) => s.eliminated)
+                );
+                const settled = oracleStep >= 5;
+
+                return (
+                  <div className="space-y-6">
+                    <div className="grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 text-left md:grid-cols-2">
+                      <div>
+                        <div className="mb-1.5 font-mono-tech text-[10px] text-[var(--ink-muted)]">
+                          {bro1.name.split(" ")[0]} · residual highlighted
+                        </div>
+                        <div className="flex flex-wrap gap-1">{renderTiles(bro1.name)}</div>
+                      </div>
+                      <div>
+                        <div className="mb-1.5 font-mono-tech text-[10px] text-[var(--ink-muted)]">
+                          {bro2.name.split(" ")[0]} · residual highlighted
+                        </div>
+                        <div className="flex flex-wrap gap-1">{renderTiles(bro2.name)}</div>
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
 
-              <div className="mt-5 inline-flex items-center gap-2 font-display text-5xl sm:text-6xl">
-                <span aria-hidden="true">{resultMeta.emoji}</span>
-                <span>{result1v1.label}</span>
-              </div>
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">{resultMeta.tagline}</p>
+                    {/* 6-Node Orbital FLAMES Elimination Wheel */}
+                    <div className="grid items-center gap-6 md:grid-cols-[260px_1fr]">
+                      <svg viewBox="0 0 240 240" className="mx-auto h-56 w-56 select-none" role="img" aria-label="Orbital FLAMES elimination wheel">
+                        <circle cx={120} cy={120} r={78} fill="none" stroke="var(--border)" strokeDasharray="3 4" />
+                        {FLAME_META.map((m, idx) => {
+                          const ang = (idx / 6) * Math.PI * 2 - Math.PI / 2;
+                          const nx = 120 + Math.cos(ang) * 78;
+                          const ny = 120 + Math.sin(ang) * 78;
+                          const isOut = eliminatedSet.has(m.short);
+                          const isWinner = settled && m.key === result1v1.key;
+                          return (
+                            <g key={m.key}>
+                              <line
+                                x1={120}
+                                y1={120}
+                                x2={nx}
+                                y2={ny}
+                                stroke={isWinner ? "var(--accent)" : "var(--border)"}
+                                strokeWidth={isWinner ? 2.5 : 1}
+                                opacity={isOut ? 0.2 : 0.9}
+                              />
+                              <circle
+                                cx={nx}
+                                cy={ny}
+                                r={isWinner ? 24 : 19}
+                                fill={isWinner ? "var(--accent)" : isOut ? "var(--surface-2)" : "var(--surface)"}
+                                stroke={isWinner ? "var(--ink)" : "var(--border-strong)"}
+                                strokeWidth={isWinner ? 2 : 1.2}
+                                opacity={isOut ? 0.35 : 1}
+                              />
+                              <text
+                                x={nx}
+                                y={ny + 5}
+                                textAnchor="middle"
+                                fontSize={isWinner ? 18 : 14}
+                                fontFamily="var(--font-display)"
+                                fill={isWinner ? "var(--accent-contrast)" : "var(--ink)"}
+                                opacity={isOut ? 0.35 : 1}
+                                textDecoration={isOut ? "line-through" : undefined}
+                              >
+                                {m.short}
+                              </text>
+                            </g>
+                          );
+                        })}
+                        <text x={120} y={115} textAnchor="middle" fontSize={10} fontFamily="var(--font-mono)" fill="var(--ink-muted)">
+                          DIFF
+                        </text>
+                        <text x={120} y={136} textAnchor="middle" fontSize={22} fontFamily="var(--font-display)" fill="var(--ink)">
+                          {result1v1.remainingCount}
+                        </text>
+                      </svg>
 
-              <div className="mx-auto mt-5 max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 text-left">
-                <div className="font-mono-tech text-xs text-[var(--ink-muted)]">
-                  Unmatched letter difference: <strong className="text-[var(--ink)]">{result1v1.remainingCount}</strong> ·
-                  Elimination order:{" "}
-                  <strong className="text-[var(--ink)]">
-                    {result1v1.steps.map((s) => s.eliminated).join(" → ")}
-                  </strong>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {result1v1.sharedLetters.map((l) => (
-                    <span key={l.char} className="folio-pill rounded-md px-2 py-0.5 font-mono-tech text-[11px]">
-                      {l.char} ×{l.count}
-                    </span>
-                  ))}
-                </div>
-              </div>
+                      <div className="text-left">
+                        <div className="inline-flex items-center gap-2 font-display text-5xl sm:text-6xl">
+                          <span aria-hidden="true">{resultMeta.emoji}</span>
+                          <span>{settled ? result1v1.label : "Counting..."}</span>
+                        </div>
+                        <p className="mt-1 text-sm text-[var(--ink-muted)]">{resultMeta.tagline}</p>
 
-              <div className="mt-5 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => onComparePair(bro1, bro2)}
-                  className="folio-pill inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold hover:bg-[var(--surface-hover)]"
-                >
-                  <Network className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-                  Inspect Full Connection Between Them →
-                </button>
-              </div>
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOracleStep(0);
+                              for (let k = 1; k <= 5; k++) {
+                                setTimeout(() => setOracleStep(k), k * 260);
+                              }
+                            }}
+                            className="folio-pill rounded-full px-3.5 py-1.5 font-mono-tech text-xs hover:bg-[var(--surface-hover)]"
+                          >
+                            Replay Wheel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onComparePair(bro1, bro2)}
+                            className="folio-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold hover:bg-[var(--surface-hover)]"
+                          >
+                            <Network className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                            Compare Full Profiles →
+                          </button>
+                        </div>
+
+                        <div className="mt-4 font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                          Eliminated: {result1v1.steps.slice(0, oracleStep).map((s) => s.eliminated).join(" → ") || "…"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </motion.section>
           ) : null}
         </div>

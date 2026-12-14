@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useFilmMode } from "../hooks/useFilmMode";
 
 export interface BarDatum {
@@ -11,7 +11,6 @@ export interface BarDatum {
 interface BarChartSvgProps {
   data: BarDatum[];
   height?: number;
-  maxBars?: number;
   activeLabel?: string | null;
   onSelectBar?: (datum: BarDatum) => void;
   valueFormatter?: (v: number) => string;
@@ -19,14 +18,14 @@ interface BarChartSvgProps {
 }
 
 const COLOR_PALETTE = [
-  "#ff4d8d",
-  "#8b5cf6",
-  "#06b6d4",
-  "#f59e0b",
-  "#10b981",
-  "#ec4899",
-  "#6366f1",
-  "#14b8a6",
+  "#f45b84",
+  "#7c6bf2",
+  "#22b8cf",
+  "#f59f00",
+  "#20c997",
+  "#e64980",
+  "#5c7cfa",
+  "#12b886",
 ];
 
 const BW_PALETTE = [
@@ -48,12 +47,10 @@ export function BarChartSvg({
 }: BarChartSvgProps) {
   const { mode } = useFilmMode();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const uid = useId().replace(/:/g, "");
   const palette = mode === "color" ? COLOR_PALETTE : BW_PALETTE;
 
-  const maxVal = useMemo(() => {
-    const m = Math.max(1, ...data.map((d) => d.value));
-    return m;
-  }, [data]);
+  const maxVal = useMemo(() => Math.max(1, ...data.map((d) => d.value)), [data]);
 
   const width = Math.max(460, data.length * 46);
   const padTop = 28;
@@ -61,7 +58,7 @@ export function BarChartSvg({
   const padX = 20;
   const innerH = height - padTop - padBottom;
   const step = (width - padX * 2) / Math.max(1, data.length);
-  const barW = Math.min(34, Math.max(12, step * 0.64));
+  const barW = Math.min(36, Math.max(12, step * 0.64));
 
   return (
     <div className="w-full overflow-x-auto pb-1">
@@ -71,6 +68,15 @@ export function BarChartSvg({
         role="img"
         aria-label={ariaLabel}
       >
+        <defs>
+          {palette.map((c, idx) => (
+            <linearGradient key={idx} id={`bar-${uid}-${idx}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={c} stopOpacity={1} />
+              <stop offset="100%" stopColor={c} stopOpacity={mode === "color" ? 0.55 : 0.72} />
+            </linearGradient>
+          ))}
+        </defs>
+
         {[0.25, 0.5, 0.75, 1].map((frac) => {
           const y = padTop + innerH * (1 - frac);
           return (
@@ -92,10 +98,8 @@ export function BarChartSvg({
           const y = padTop + innerH - barH;
           const isActive = activeLabel === d.label;
           const isHovered = hoveredIdx === idx;
-          const fill =
-            mode === "color"
-              ? d.color ?? palette[idx % palette.length]
-              : palette[idx % palette.length];
+          const gradId = `bar-${uid}-${idx % palette.length}`;
+          const fill = d.color && mode === "color" ? d.color : `url(#${gradId})`;
 
           return (
             <g
@@ -110,11 +114,9 @@ export function BarChartSvg({
                 y={y}
                 width={barW}
                 height={barH}
-                rx={4}
+                rx={5}
                 fill={fill}
-                opacity={
-                  activeLabel && !isActive ? 0.35 : isHovered || isActive ? 1 : 0.88
-                }
+                opacity={activeLabel && !isActive ? 0.32 : isHovered || isActive ? 1 : 0.9}
                 stroke={isActive ? "var(--ink)" : "none"}
                 strokeWidth={isActive ? 2 : 0}
                 style={{ transition: "height 0.35s ease, y 0.35s ease, opacity 0.2s ease" }}
@@ -124,9 +126,10 @@ export function BarChartSvg({
                 y={y - 6}
                 textAnchor="middle"
                 fontSize={10}
+                fontWeight={isHovered || isActive ? 700 : 500}
                 fontFamily="var(--font-mono)"
                 fill="var(--ink)"
-                opacity={isHovered || isActive || data.length <= 14 ? 0.95 : 0.7}
+                opacity={isHovered || isActive || data.length <= 14 ? 0.95 : 0.68}
               >
                 {valueFormatter(d.value)}
               </text>
@@ -136,18 +139,12 @@ export function BarChartSvg({
                 textAnchor="middle"
                 fontSize={10}
                 fontFamily="var(--font-mono)"
-                fill="var(--ink-muted)"
+                fill={isHovered || isActive ? "var(--ink)" : "var(--ink-muted)"}
               >
                 {d.label.length > 9 ? `${d.label.slice(0, 8)}…` : d.label}
               </text>
               {d.subLabel ? (
-                <text
-                  x={x + barW / 2}
-                  y={padTop + innerH + 30}
-                  textAnchor="middle"
-                  fontSize={9}
-                  fill="var(--ink-faint)"
-                >
+                <text x={x + barW / 2} y={padTop + innerH + 30} textAnchor="middle" fontSize={9} fill="var(--ink-faint)">
                   {d.subLabel}
                 </text>
               ) : null}
@@ -170,6 +167,7 @@ export interface LineSeries {
 interface LineChartSvgProps {
   labels: string[];
   series: LineSeries[];
+  band?: { low: (number | null)[]; high: (number | null)[]; label?: string };
   height?: number;
   minY?: number;
   maxY?: number;
@@ -179,6 +177,7 @@ interface LineChartSvgProps {
 export function LineChartSvg({
   labels,
   series,
+  band,
   height = 240,
   minY = 4,
   maxY = 10,
@@ -186,6 +185,7 @@ export function LineChartSvg({
 }: LineChartSvgProps) {
   const { mode } = useFilmMode();
   const [hoverCol, setHoverCol] = useState<number | null>(null);
+  const uid = useId().replace(/:/g, "");
   const palette = mode === "color" ? COLOR_PALETTE : BW_PALETTE;
 
   const width = 620;
@@ -202,9 +202,32 @@ export function LineChartSvg({
     return padT + innerH * (1 - (clamped - minY) / (maxY - minY));
   };
 
+  const bandPolygon = useMemo(() => {
+    if (!band) return "";
+    const topPts: string[] = [];
+    const botPts: string[] = [];
+    labels.forEach((_, idx) => {
+      const hi = band.high[idx];
+      const lo = band.low[idx];
+      if (hi !== null && hi !== undefined && lo !== null && lo !== undefined) {
+        const x = padL + idx * xStep;
+        topPts.push(`${x.toFixed(1)},${yPos(hi).toFixed(1)}`);
+        botPts.unshift(`${x.toFixed(1)},${yPos(lo).toFixed(1)}`);
+      }
+    });
+    return topPts.length > 1 ? [...topPts, ...botPts].join(" ") : "";
+  }, [band, labels, xStep]);
+
   return (
     <div className="w-full">
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full select-none" role="img" aria-label={ariaLabel}>
+        <defs>
+          <linearGradient id={`area-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.22} />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+
         {[4, 6, 8, 10].map((tick) => {
           if (tick < minY || tick > maxY) return null;
           const y = yPos(tick);
@@ -218,6 +241,10 @@ export function LineChartSvg({
           );
         })}
 
+        {bandPolygon ? (
+          <polygon points={bandPolygon} fill="var(--accent-soft)" opacity={0.75} />
+        ) : null}
+
         {labels.map((lbl, idx) => {
           const x = padL + idx * xStep;
           return (
@@ -225,7 +252,14 @@ export function LineChartSvg({
               {hoverCol === idx ? (
                 <line x1={x} x2={x} y1={padT} y2={padT + innerH} stroke="var(--border-strong)" strokeWidth={1.5} />
               ) : null}
-              <text x={x} y={height - 10} textAnchor="middle" fontSize={10} fontFamily="var(--font-mono)" fill="var(--ink-muted)">
+              <text
+                x={x}
+                y={height - 10}
+                textAnchor="middle"
+                fontSize={10}
+                fontFamily="var(--font-mono)"
+                fill={hoverCol === idx ? "var(--ink)" : "var(--ink-muted)"}
+              >
                 {lbl}
               </text>
               <rect
@@ -253,14 +287,19 @@ export function LineChartSvg({
           const pathD = pts
             .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
             .join(" ");
+          const areaD =
+            sIdx === 0 && !s.dashed && pts.length > 1
+              ? `${pathD} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + innerH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + innerH).toFixed(1)} Z`
+              : null;
 
           return (
             <g key={s.id}>
+              {areaD ? <path d={areaD} fill={`url(#area-${uid})`} /> : null}
               <path
                 d={pathD}
                 fill="none"
                 stroke={stroke}
-                strokeWidth={s.dashed ? 2 : 2.6}
+                strokeWidth={s.dashed ? 1.8 : 2.6}
                 strokeDasharray={s.dashed ? "5 5" : undefined}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -272,7 +311,7 @@ export function LineChartSvg({
                     <circle
                       cx={p.x}
                       cy={p.y}
-                      r={active ? 5.5 : 3.5}
+                      r={active ? 5.5 : 3.2}
                       fill={active ? "var(--bg)" : stroke}
                       stroke={stroke}
                       strokeWidth={2}
@@ -283,7 +322,7 @@ export function LineChartSvg({
                         y={p.y - 10}
                         textAnchor="middle"
                         fontSize={10}
-                        fontWeight={600}
+                        fontWeight={700}
                         fontFamily="var(--font-mono)"
                         fill="var(--ink)"
                       >
@@ -299,15 +338,17 @@ export function LineChartSvg({
       </svg>
 
       <div className="mt-2 flex flex-wrap gap-3 text-xs">
+        {band?.label ? (
+          <span className="inline-flex items-center gap-1.5 font-mono-tech text-[var(--ink-muted)]">
+            <span className="inline-block h-2.5 w-4 rounded bg-[var(--accent-soft)]" aria-hidden="true" />
+            <span>{band.label}</span>
+          </span>
+        ) : null}
         {series.map((s, idx) => {
           const c = s.color ?? palette[idx % palette.length];
           return (
             <span key={s.id} className="inline-flex items-center gap-1.5 font-mono-tech text-[var(--ink-muted)]">
-              <span
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: c }}
-                aria-hidden="true"
-              />
+              <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c }} aria-hidden="true" />
               <span>{s.label}</span>
               {hoverCol !== null && s.values[hoverCol] !== null && s.values[hoverCol] !== undefined ? (
                 <strong className="text-[var(--ink)]">{(s.values[hoverCol] as number).toFixed(2)}</strong>
@@ -317,6 +358,28 @@ export function LineChartSvg({
         })}
       </div>
     </div>
+  );
+}
+
+export function MiniSparkline({ values }: { values: (number | null)[] }) {
+  const pts: { x: number; y: number }[] = [];
+  const validCount = values.filter((v) => v !== null).length;
+  if (validCount < 2) return <span className="font-mono-tech text-[10px] text-[var(--ink-faint)]">—</span>;
+  const w = 78;
+  const h = 22;
+  values.forEach((v, i) => {
+    if (v === null) return;
+    const x = (i / Math.max(1, values.length - 1)) * (w - 6) + 3;
+    const clamped = Math.max(4, Math.min(10, v));
+    const y = h - 3 - ((clamped - 4) / 6) * (h - 6);
+    pts.push({ x, y });
+  });
+  const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-5 w-20" aria-hidden="true">
+      <path d={d} fill="none" stroke="var(--accent)" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={2} fill="var(--accent)" />
+    </svg>
   );
 }
 

@@ -7,6 +7,7 @@ import type { Student } from "../types/student";
 import {
   analyzeConnection,
   getFaceDistanceBetweenStudents,
+  getStudentVector,
   loadEncodings,
   SEM_KEYS,
   SEM_LABELS,
@@ -55,6 +56,15 @@ export function ConnectPage({
     if (!encIndex || !studentA || !studentB) return null;
     return getFaceDistanceBetweenStudents(encIndex, studentA.id, studentB.id);
   }, [encIndex, studentA, studentB]);
+
+  const vecA = useMemo(
+    () => (encIndex && studentA ? getStudentVector(encIndex, studentA.id) : null),
+    [encIndex, studentA]
+  );
+  const vecB = useMemo(
+    () => (encIndex && studentB ? getStudentVector(encIndex, studentB.id) : null),
+    [encIndex, studentB]
+  );
 
   const analysis = useMemo(() => {
     if (!studentA || !studentB) return null;
@@ -289,6 +299,52 @@ export function ConnectPage({
                   </div>
                 </section>
               </div>
+
+              {/* 128-D Face Embedding Waveform Comparator */}
+              {vecA && vecB ? (
+                <section className="folio-card rounded-3xl p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-2xl">128-D Face Geometry Waveform</h2>
+                      <p className="text-xs text-[var(--ink-muted)]">
+                        Overlaying both 128-dimensional embedding vectors from <code className="font-mono-tech">data.pkl</code> · Euclidean dist:{" "}
+                        <strong className="text-[var(--ink)]">{faceDist?.toFixed(4)}</strong>
+                      </p>
+                    </div>
+                    <div className="flex gap-3 font-mono-tech text-[11px]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)]" />
+                        {studentA.name.split(" ")[0]}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent-2)]" />
+                        {studentB.name.split(" ")[0]}
+                      </span>
+                    </div>
+                  </div>
+                  <svg viewBox="0 0 640 130" className="mt-3 w-full select-none" role="img" aria-label="128-dimensional face embedding waveform comparison">
+                    <line x1={0} x2={640} y1={65} y2={65} stroke="var(--border)" strokeDasharray="3 4" />
+                    <path
+                      d={vecA
+                        .map((v, i) => `${i === 0 ? "M" : "L"} ${((i / 127) * 640).toFixed(1)} ${(65 - v * 125).toFixed(1)}`)
+                        .join(" ")}
+                      fill="none"
+                      stroke="var(--accent)"
+                      strokeWidth={1.7}
+                      opacity={0.9}
+                    />
+                    <path
+                      d={vecB
+                        .map((v, i) => `${i === 0 ? "M" : "L"} ${((i / 127) * 640).toFixed(1)} ${(65 - v * 125).toFixed(1)}`)
+                        .join(" ")}
+                      fill="none"
+                      stroke="var(--accent-2)"
+                      strokeWidth={1.5}
+                      opacity={0.8}
+                    />
+                  </svg>
+                </section>
+              ) : null}
             </div>
           ) : null}
         </div>

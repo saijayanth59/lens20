@@ -47,9 +47,9 @@ export const FLAME_META: {
   tagline: string;
 }[] = [
   { key: "f", index: 0, label: "Friends", short: "F", emoji: "🤝", color: "#38bdf8", tagline: "Unbreakable campus crew" },
-  { key: "l", index: 1, label: "Lovers", short: "L", emoji: "💘", color: "#ff4d8d", tagline: "Main-character spark" },
-  { key: "a", index: 2, label: "Affection", short: "A", emoji: "✨", color: "#a855f7", tagline: "Warm soft spot & admiration" },
-  { key: "m", index: 3, label: "Marriage", short: "M", emoji: "💍", color: "#f59e0b", tagline: "Written in the yearbook stars" },
+  { key: "l", index: 1, label: "Lovers", short: "L", emoji: "💘", color: "#f45b84", tagline: "Main-character spark" },
+  { key: "a", index: 2, label: "Affection", short: "A", emoji: "✨", color: "#8b5cf6", tagline: "Soft spot & admiration" },
+  { key: "m", index: 3, label: "Marriage", short: "M", emoji: "💍", color: "#f59e0b", tagline: "Yearbook endgame" },
   { key: "e", index: 4, label: "Enemies", short: "E", emoji: "⚡", color: "#ef4444", tagline: "Playful academic rivalry" },
   { key: "s", index: 5, label: "Siblings", short: "S", emoji: "🫂", color: "#10b981", tagline: "Certified bro/sis energy" },
 ];
@@ -60,6 +60,30 @@ export function getPhotoUrl(id: string, serial = 0): string {
 
 export function getNotFoundPhotoUrl(): string {
   return `${IMAGE_BASE}/not_found/0.jpg`;
+}
+
+let photoAvailabilityPromise: Promise<boolean> | null = null;
+export function probePhotoHost(): Promise<boolean> {
+  if (!photoAvailabilityPromise) {
+    photoAvailabilityPromise = new Promise((resolve) => {
+      if (typeof window === "undefined") {
+        resolve(false);
+        return;
+      }
+      const img = new Image();
+      const timer = setTimeout(() => resolve(false), 2500);
+      img.onload = () => {
+        clearTimeout(timer);
+        resolve(true);
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve(false);
+      };
+      img.src = getPhotoUrl("R200001", 0);
+    });
+  }
+  return photoAvailabilityPromise;
 }
 
 let studentsPromise: Promise<Student[]> | null = null;
@@ -127,6 +151,17 @@ export async function loadEncodings(): Promise<DecodedEncodings> {
       });
   }
   return encodingsPromise;
+}
+
+export function getStudentVector(enc: DecodedEncodings, id: string): number[] | null {
+  const idx = enc.studentIndexById.get(id);
+  if (idx === undefined) return null;
+  const off = idx * enc.dim;
+  const out: number[] = [];
+  for (let k = 0; k < enc.dim; k++) {
+    out.push(enc.studentVecs[off + k] / enc.scale);
+  }
+  return out;
 }
 
 export function getFaceDistanceBetweenStudents(
@@ -220,6 +255,35 @@ export function daysUntilBirthday(dob: string | null, from = new Date()): number
   return Math.round((next.getTime() - today.getTime()) / 86400000);
 }
 
+export interface SemPercentileBand {
+  label: string;
+  p25: number;
+  median: number;
+  p75: number;
+  mean: number;
+}
+
+export function computeSemesterBands(students: Student[]): SemPercentileBand[] {
+  return SEM_KEYS.map((k) => {
+    const vals = students
+      .map((s) => s.gpas[k])
+      .filter((v): v is number => v !== undefined)
+      .sort((a, b) => a - b);
+    if (vals.length === 0) {
+      return { label: SEM_LABELS[k], p25: 0, median: 0, p75: 0, mean: 0 };
+    }
+    const q = (p: number) => vals[Math.min(vals.length - 1, Math.floor(p * vals.length))];
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    return {
+      label: SEM_LABELS[k],
+      p25: Math.round(q(0.25) * 100) / 100,
+      median: Math.round(q(0.5) * 100) / 100,
+      p75: Math.round(q(0.75) * 100) / 100,
+      mean: Math.round(mean * 100) / 100,
+    };
+  });
+}
+
 export function computeFlames(name1: string, name2: string): FlameResult {
   const c1 = new Array<number>(26).fill(0);
   const c2 = new Array<number>(26).fill(0);
@@ -240,7 +304,7 @@ export function computeFlames(name1: string, name2: string): FlameResult {
       sharedLetters.push({ char: String.fromCharCode(65 + i), count: shared });
     }
   }
-  const num = diffSum - 1; // Exact match with utils.py get_flames_1v1
+  const num = diffSum - 1;
   const arr = ["F", "L", "A", "M", "E", "S"];
   const idxArr = [0, 1, 2, 3, 4, 5];
   const steps: { letter: string; remaining: string[]; eliminated: string }[] = [];
@@ -336,35 +400,35 @@ export function analyzeConnection(
   let score = 15;
 
   if (a.branch && a.branch === b.branch) {
-    sharedTraits.push({ label: "Same Engineering Branch", value: a.branch });
+    sharedTraits.push({ label: "Same Branch", value: a.branch });
     score += 18;
   }
   if (a.pucBranch && a.pucBranch === b.pucBranch) {
-    sharedTraits.push({ label: "Same PUC Stream", value: a.pucBranch });
+    sharedTraits.push({ label: "Same PUC", value: a.pucBranch });
     score += 8;
   }
   if (a.classP1 && a.classP1 === b.classP1) {
-    sharedTraits.push({ label: "PUC-1 Sectionmates", value: a.classP1 });
+    sharedTraits.push({ label: "PUC-1 Class", value: a.classP1 });
     score += 20;
   }
   if (a.classP2 && a.classP2 === b.classP2) {
-    sharedTraits.push({ label: "PUC-2 Classmates", value: a.classP2 });
+    sharedTraits.push({ label: "PUC-2 Class", value: a.classP2 });
     score += 20;
   }
   if (a.district && a.district === b.district) {
-    sharedTraits.push({ label: "Same Home District", value: a.district });
+    sharedTraits.push({ label: "Same District", value: a.district });
     score += 12;
   }
   if (a.mandal && a.mandal === b.mandal) {
-    sharedTraits.push({ label: "Same Home Mandal", value: a.mandal });
+    sharedTraits.push({ label: "Same Mandal", value: a.mandal });
     score += 15;
   }
   if (a.school && a.school === b.school) {
-    sharedTraits.push({ label: "Same School Alumni", value: a.school });
+    sharedTraits.push({ label: "Same School", value: a.school });
     score += 22;
   }
   if (a.bloodGroupClean && a.bloodGroupClean === b.bloodGroupClean) {
-    sharedTraits.push({ label: "Same Blood Group", value: a.bloodGroupClean });
+    sharedTraits.push({ label: "Blood Group", value: a.bloodGroupClean });
     score += 5;
   }
   const pa = parseDobParts(a.dob);
@@ -400,7 +464,6 @@ export function analyzeConnection(
   const flames = computeFlames(a.name, b.name);
   if (flames.key === "l" || flames.key === "m") score += 8;
 
-  // Mutual bridge peers: share at least one trait with A and one trait with B
   const mutualBridgePeers = allStudents
     .filter((s) => {
       if (s.id === a.id || s.id === b.id) return false;

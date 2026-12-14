@@ -1,6 +1,7 @@
 import { Camera, Download, ExternalLink, Search, Sparkles, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StudentAvatar } from "../components/StudentAvatar";
+import { TiltCard } from "../components/TiltCard";
 import { useFilmMode } from "../hooks/useFilmMode";
 import { useMe } from "../hooks/useProfile";
 import type { Student, TwinsData } from "../types/student";
@@ -209,19 +210,49 @@ export function TwinStudioPage({
                 </select>
 
                 {selectedStudent ? (
-                  <button
-                    type="button"
-                    onClick={() => onSelectStudent(selectedStudent)}
-                    className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 text-left hover:bg-[var(--surface-hover)]"
-                  >
-                    <StudentAvatar id={selectedStudent.id} name={selectedStudent.name} className="h-20 w-20 shrink-0 rounded-xl" />
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-2xl">{selectedStudent.name}</div>
-                      <div className="font-mono-tech text-xs text-[var(--ink-muted)]">
-                        {selectedStudent.id} · {selectedStudent.branch}
+                  <TiltCard className="mt-4 rounded-2xl">
+                    <button
+                      type="button"
+                      onClick={() => onSelectStudent(selectedStudent)}
+                      className="flex w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 text-left hover:bg-[var(--surface-hover)]"
+                    >
+                      <StudentAvatar id={selectedStudent.id} name={selectedStudent.name} className="h-20 w-20 shrink-0 rounded-xl" />
+                      <div className="min-w-0">
+                        <div className="truncate font-display text-2xl">{selectedStudent.name}</div>
+                        <div className="font-mono-tech text-xs text-[var(--ink-muted)]">
+                          {selectedStudent.id} · {selectedStudent.branch}
+                        </div>
                       </div>
-                    </div>
-                  </button>
+                    </button>
+                  </TiltCard>
+                ) : null}
+
+                {/* 128-D Orbital Match Radar */}
+                {studentMatches && twins && selectedStudent ? (
+                  <svg viewBox="0 0 260 220" className="mt-4 w-full select-none rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]" role="img" aria-label="128-d similarity radar">
+                    <circle cx={130} cy={110} r={86} fill="none" stroke="var(--border)" strokeDasharray="3 4" />
+                    <circle cx={130} cy={110} r={54} fill="none" stroke="var(--border)" strokeDasharray="3 4" />
+                    <circle cx={130} cy={110} r={18} fill="var(--accent)" />
+                    <text x={130} y={113} textAnchor="middle" fontSize={9} fontWeight={700} fontFamily="var(--font-mono)" fill="var(--accent-contrast)">
+                      YOU
+                    </text>
+                    {studentMatches.celebs.slice(0, 5).map(([cIdx, dist], i) => {
+                      const ang = (i / 5) * Math.PI * 2 - Math.PI / 2;
+                      const rad = 36 + Math.min(54, dist * 75);
+                      const nx = 130 + Math.cos(ang) * rad;
+                      const ny = 110 + Math.sin(ang) * rad;
+                      const cname = twins.celebrities[cIdx].split(" ").slice(-1)[0];
+                      return (
+                        <g key={cIdx}>
+                          <line x1={130} y1={110} x2={nx} y2={ny} stroke="var(--border-strong)" strokeWidth={1} />
+                          <circle cx={nx} cy={ny} r={6} fill="var(--surface)" stroke="var(--accent)" strokeWidth={1.6} />
+                          <text x={nx} y={ny + 15} textAnchor="middle" fontSize={8.5} fontFamily="var(--font-mono)" fill="var(--ink)">
+                            {cname} ({distToConfidence(dist).toFixed(0)}%)
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
                 ) : null}
               </div>
 

@@ -1,9 +1,10 @@
-import { motion } from "framer-motion";
-import { Filter, LayoutGrid, RotateCcw, Search, Table2 } from "lucide-react";
+import { Download, Filter, LayoutGrid, RotateCcw, Search, Table2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { MiniSparkline } from "../components/Charts";
 import { StudentAvatar } from "../components/StudentAvatar";
+import { TiltCard } from "../components/TiltCard";
 import type { Student } from "../types/student";
-import { calculateAge, formatDobDisplay, parseDobParts } from "../utils/data";
+import { calculateAge, formatDobDisplay, parseDobParts, SEM_KEYS } from "../utils/data";
 
 interface DirectoryPageProps {
   students: Student[];
@@ -103,6 +104,32 @@ export function DirectoryPage({ students, onSelectStudent }: DirectoryPageProps)
 
   const visible = filtered.slice(0, limit);
 
+  const downloadCsv = () => {
+    const header = ["ID", "NAME", "GENDER", "BRANCH", "CGPA", "RANK", "DOB", "PHONE", "MANDAL", "DISTRICT"];
+    const rows = filtered.map((s) => [
+      s.id,
+      s.name,
+      s.gender,
+      s.branch ?? "",
+      s.cgpa ?? "",
+      s.rank ?? "",
+      s.dob ?? "",
+      s.phone ?? "",
+      s.mandal ?? "",
+      s.district ?? "",
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "r20-bros.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -115,11 +142,19 @@ export function DirectoryPage({ students, onSelectStudent }: DirectoryPageProps)
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={downloadCsv}
+            className="folio-pill inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            CSV
+          </button>
+          <button
+            type="button"
             onClick={() => setFiltersOpen((o) => !o)}
             className="folio-pill inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
           >
             <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-            {filtersOpen ? "Hide Filters" : "Show Filters"}
+            {filtersOpen ? "Hide Filters" : "Filters"}
           </button>
           <div className="folio-pill inline-flex rounded-full p-0.5">
             <button
@@ -308,34 +343,33 @@ export function DirectoryPage({ students, onSelectStudent }: DirectoryPageProps)
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {visible.map((s) => (
-            <motion.button
-              key={s.id}
-              type="button"
-              onClick={() => onSelectStudent(s)}
-              whileHover={{ y: -4 }}
-              transition={{ type: "spring", stiffness: 360, damping: 26 }}
-              className="folio-card card-render-opt group flex flex-col overflow-hidden rounded-2xl p-3 text-left"
-            >
-              <div className="relative aspect-[4/4.3] w-full overflow-hidden rounded-xl">
-                <StudentAvatar id={s.id} name={s.name} className="h-full w-full" imgClassName="group-hover:scale-105" />
-                <div className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono-tech text-[10px] text-white backdrop-blur">
-                  {s.id}
-                </div>
-                {s.cgpa !== null ? (
-                  <div className="absolute right-2 top-2 rounded-full bg-[var(--accent)] px-2 py-0.5 font-mono-tech text-[10px] font-semibold text-[var(--accent-contrast)]">
-                    {s.cgpa.toFixed(2)}
+            <TiltCard key={s.id} className="card-render-opt rounded-2xl">
+              <button
+                type="button"
+                onClick={() => onSelectStudent(s)}
+                className="folio-card group flex w-full flex-col overflow-hidden rounded-2xl p-3 text-left"
+              >
+                <div className="relative aspect-[4/4.3] w-full overflow-hidden rounded-xl">
+                  <StudentAvatar id={s.id} name={s.name} className="h-full w-full" imgClassName="group-hover:scale-105" />
+                  <div className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono-tech text-[10px] text-white backdrop-blur">
+                    {s.id}
                   </div>
-                ) : null}
-              </div>
-
-              <div className="mt-3">
-                <h2 className="truncate font-display text-xl leading-tight">{s.name}</h2>
-                <div className="mt-1 flex items-center justify-between font-mono-tech text-[11px] text-[var(--ink-muted)]">
-                  <span>{s.branch ?? "—"}</span>
-                  <span className="truncate">{s.district ?? "—"}</span>
+                  {s.cgpa !== null ? (
+                    <div className="absolute right-2 top-2 rounded-full bg-[var(--accent)] px-2 py-0.5 font-mono-tech text-[10px] font-semibold text-[var(--accent-contrast)]">
+                      {s.cgpa.toFixed(2)}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
-            </motion.button>
+
+                <div className="mt-3">
+                  <h2 className="truncate font-display text-xl leading-tight">{s.name}</h2>
+                  <div className="mt-1 flex items-center justify-between font-mono-tech text-[11px] text-[var(--ink-muted)]">
+                    <span>{s.branch ?? "—"}</span>
+                    <span className="truncate">{s.district ?? "—"}</span>
+                  </div>
+                </div>
+              </button>
+            </TiltCard>
           ))}
         </div>
       ) : (
@@ -348,6 +382,7 @@ export function DirectoryPage({ students, onSelectStudent }: DirectoryPageProps)
                 <th scope="col" className="px-4 py-3">ID</th>
                 <th scope="col" className="px-4 py-3">Branch</th>
                 <th scope="col" className="px-4 py-3">CGPA</th>
+                <th scope="col" className="px-4 py-3">SGPA Trend</th>
                 <th scope="col" className="px-4 py-3">DOB / Age</th>
                 <th scope="col" className="px-4 py-3">Mandal, District</th>
               </tr>
@@ -368,6 +403,9 @@ export function DirectoryPage({ students, onSelectStudent }: DirectoryPageProps)
                   <td className="px-4 py-2.5 font-mono-tech text-xs text-[var(--ink-muted)]">{s.id}</td>
                   <td className="px-4 py-2.5 font-mono-tech text-xs">{s.branch ?? "—"}</td>
                   <td className="px-4 py-2.5 font-mono-tech text-xs">{s.cgpa ?? "—"}</td>
+                  <td className="px-4 py-2.5">
+                    <MiniSparkline values={SEM_KEYS.map((k) => s.gpas[k] ?? null)} />
+                  </td>
                   <td className="px-4 py-2.5 font-mono-tech text-xs text-[var(--ink-muted)]">
                     {formatDobDisplay(s.dob)} ({calculateAge(s.dob) ?? "—"})
                   </td>

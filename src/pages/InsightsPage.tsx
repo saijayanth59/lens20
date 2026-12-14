@@ -4,7 +4,7 @@ import { BarChartSvg, DonutChartSvg, LineChartSvg, type BarDatum } from "../comp
 import { StudentAvatar } from "../components/StudentAvatar";
 import { useMe } from "../hooks/useProfile";
 import type { Student } from "../types/student";
-import { calculateAge, getNameStats, parseDobParts, SEM_KEYS, SEM_LABELS } from "../utils/data";
+import { calculateAge, computeSemesterBands, getNameStats, parseDobParts, SEM_KEYS, SEM_LABELS } from "../utils/data";
 
 interface InsightsPageProps {
   students: Student[];
@@ -53,12 +53,8 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
     [students]
   );
 
-  const cohortAvgSeries = useMemo(() => {
-    return SEM_KEYS.map((k) => {
-      const vals = students.map((s) => s.gpas[k]).filter((v): v is number => v !== undefined);
-      return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : null;
-    });
-  }, [students]);
+  const cohortBands = useMemo(() => computeSemesterBands(students), [students]);
+  const cohortAvgSeries = useMemo(() => cohortBands.map((b) => b.mean || null), [cohortBands]);
 
   const studentCandidates = useMemo(() => {
     const q = addStudentQuery.trim().toLowerCase();
@@ -399,6 +395,11 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
             <div className="mt-4">
               <LineChartSvg
                 labels={SEM_KEYS.map((k) => SEM_LABELS[k])}
+                band={{
+                  low: cohortBands.map((b) => b.p25 || null),
+                  high: cohortBands.map((b) => b.p75 || null),
+                  label: "Cohort P25–P75",
+                }}
                 series={compareSeries}
                 height={250}
                 ariaLabel="Multi-student SGPA trajectory chart"
@@ -616,6 +617,31 @@ export function InsightsPage({ students, onSelectStudent }: InsightsPageProps) {
                       </g>
                     );
                   })}
+
+                  {/* Curved Distance Arcs from Home / Selected Hub */}
+                  {(() => {
+                    const originDist = me?.district ?? selectedDistrict ?? districtStats[0]?.district;
+                    const orig = districtStats.find((d) => d.district === originDist);
+                    if (!orig) return null;
+                    const oPt = mapProjection(orig.avgLat, orig.avgLng);
+                    return districtStats.map((d) => {
+                      if (d.district === orig.district) return null;
+                      const tPt = mapProjection(d.avgLat, d.avgLng);
+                      const mx = (oPt.x + tPt.x) / 2;
+                      const my = (oPt.y + tPt.y) / 2 - Math.hypot(tPt.x - oPt.x, tPt.y - oPt.y) * 0.16;
+                      return (
+                        <path
+                          key={`arc-${d.district}`}
+                          d={`M ${oPt.x} ${oPt.y} Q ${mx} ${my} ${tPt.x} ${tPt.y}`}
+                          fill="none"
+                          stroke="var(--accent)"
+                          strokeWidth={hoveredDistrict === d.district ? 1.8 : 0.8}
+                          strokeDasharray="3 3"
+                          opacity={hoveredDistrict === d.district ? 0.85 : 0.22}
+                        />
+                      );
+                    });
+                  })()}
 
                   {/* Individual student dots */}
                   {students.map((s) => {
